@@ -1,0 +1,165 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { ArrowRight, BadgeCheck, Check, ChevronDown, CircleAlert, Clock3, PackageCheck, Plus, Store, Trash2 } from 'lucide-vue-next'
+import { marketplace, createOffer, deleteOffer, pushToast, submitApplication, updateOffer, updateOrderStatus, verifyPickupCode } from '../store/marketplace'
+import type { CategoryId, FoodOffer, PickupOrder } from '../types'
+
+const applicationForm = reactive({ shopName: marketplace.application?.shopName ?? '', contactName: marketplace.application?.contactName ?? '', phone: marketplace.application?.phone ?? '', categoryId: (marketplace.application?.categoryId ?? marketplace.categories[0]?.id ?? 'bakery') as CategoryId, address: marketplace.application?.address ?? '' })
+const applicationOpen = ref(marketplace.merchantStatus === 'none' || marketplace.merchantStatus === 'revision')
+const publishingOpen = ref(false)
+const orderScope = ref<'action' | 'all'>('action')
+const codeEntries = reactive<Record<string, string>>({})
+const newOffer = reactive({ name: '', categoryId: (marketplace.categories[0]?.id ?? 'bakery') as CategoryId, description: '', unit: '1 份', price: 0, originalPrice: 0, stock: 1, pickupStart: '18:00', pickupEnd: '20:00' })
+const editingId = ref<string | null>(null)
+const editDraft = reactive({ name: '', description: '', unit: '', price: 0, originalPrice: 0, stock: 0, pickupStart: '', pickupEnd: '' })
+const shopName = computed(() => marketplace.application?.shopName ?? '')
+const storeOffers = computed(() => marketplace.offers.filter((offer) => offer.storeName === shopName.value))
+const storeOrders = computed(() => marketplace.orders.filter((order) => order.storeName === shopName.value))
+const visibleOrders = computed(() => orderScope.value === 'action' ? storeOrders.value.filter((order) => order.status === 'pending' || order.status === 'ready') : storeOrders.value)
+const pendingCount = computed(() => storeOrders.value.filter((order) => order.status === 'pending').length)
+const liveCount = computed(() => storeOffers.value.filter((offer) => offer.status === 'active' && offer.stock > 0).length)
+
+function sendApplication() {
+  submitApplication({ ...applicationForm })
+  applicationOpen.value = false
+}
+
+function publishOffer() {
+  const name = newOffer.name.trim()
+  if (!name || newOffer.price <= 0 || newOffer.originalPrice < newOffer.price || newOffer.stock < 1) {
+    pushToast('请检查名称、售价、原价和余量。', 'error')
+    return
+  }
+  if (newOffer.pickupStart >= newOffer.pickupEnd) {
+    pushToast('结束取货时间需要晚于开始时间。', 'error')
+    return
+  }
+  const categoryImage = marketplace.offers.find((offer) => offer.categoryId === newOffer.categoryId)?.image ?? marketplace.offers[0]?.image ?? ''
+  createOffer({
+    name, categoryId: newOffer.categoryId, description: newOffer.description.trim() || '今日新鲜余量，数量有限。', unit: newOffer.unit.trim() || '1 份',
+    price: Number(newOffer.price), originalPrice: Number(newOffer.originalPrice), stock: Number(newOffer.stock), storeName: shopName.value,
+    address: marketplace.application?.address ?? '', distance: '本店自提', pickupStart: newOffer.pickupStart, pickupEnd: newOffer.pickupEnd,
+    image: categoryImage, cutoffLabel: `截止 ${newOffer.pickupEnd}`,
+  })
+  newOffer.name = ''
+  newOffer.description = ''
+  newOffer.price = 0
+  newOffer.originalPrice = 0
+  newOffer.stock = 1
+  publishingOpen.value = false
+}
+
+function startEditing(offer: FoodOffer) {
+  editingId.value = offer.id
+  Object.assign(editDraft, { name: offer.name, description: offer.description, unit: offer.unit, price: offer.price, originalPrice: offer.originalPrice, stock: offer.stock, pickupStart: offer.pickupStart, pickupEnd: offer.pickupEnd })
+}
+
+function saveOffer(offer: FoodOffer) {
+  if (!editDraft.name.trim() || editDraft.price <= 0 || editDraft.originalPrice < editDraft.price || editDraft.stock < 0 || editDraft.pickupStart >= editDraft.pickupEnd) {
+    pushToast('请检查商品名称、价格、库存与取货时间。', 'error')
+    return
+  }
+  updateOffer(offer.id, { name: editDraft.name.trim(), description: editDraft.description.trim(), unit: editDraft.unit.trim(), price: Number(editDraft.price), originalPrice: Number(editDraft.originalPrice), stock: Number(editDraft.stock), pickupStart: editDraft.pickupStart, pickupEnd: editDraft.pickupEnd, cutoffLabel: `截止 ${editDraft.pickupEnd}` })
+  editingId.value = null
+}
+
+function removeOffer(offer: FoodOffer) {
+  if (window.confirm(`确定删除“${offer.name}”吗？有订单记录的商品会保留下架。`)) deleteOffer(offer.id)
+}
+
+function rejectOrder(order: PickupOrder) {
+  if (window.confirm(`确定婉拒订单 ${order.id}？`)) updateOrderStatus(order.id, 'rejected')
+}
+</script>
+
+<template>
+  <div class="page-shell seller-page">
+    <section class="page-masthead seller-masthead">
+      <div>
+        <span class="eyebrow"><span class="eyebrow-mark"><Store :size="15" /></span> LOCAL SHOP DESK</span>
+        <h1>小店工作台<span class="masthead-dot">.</span></h1>
+        <p>{{ shopName ? `${shopName} · 今日余量与到店订单` : '申请入驻后，就能发布今天的余量。' }}</p>
+      </div>
+      <RouterLink class="quiet-link" to="/admin">平台管理 <ArrowRight :size="14" /></RouterLink>
+    </section>
+
+    <div class="merchant-metrics">
+      <div><span>待处理订单</span><strong>{{ pendingCount.toString().padStart(2, '0') }}</strong><small>等你确认</small></div>
+      <div><span>在售余量</span><strong>{{ liveCount.toString().padStart(2, '0') }}</strong><small>正在被附近看见</small></div>
+      <div><span>入驻状态</span><strong class="metric-status">{{ marketplace.merchantStatus === 'approved' ? '已通过' : marketplace.merchantStatus === 'pending' ? '审核中' : marketplace.merchantStatus === 'revision' ? '待补充' : '未申请' }}</strong><small>{{ marketplace.application?.id ?? '等待提交申请' }}</small></div>
+    </div>
+
+    <section v-if="marketplace.merchantStatus !== 'approved'" class="application-section">
+      <header class="section-heading compact-heading"><div><span class="section-kicker">SHOP APPLICATION</span><h2>{{ marketplace.merchantStatus === 'pending' ? '申请正在审核' : marketplace.merchantStatus === 'revision' ? '补充入驻资料' : '让附近的人遇见你的小店' }}</h2></div><button v-if="marketplace.merchantStatus === 'none' || marketplace.merchantStatus === 'revision'" class="text-action" type="button" @click="applicationOpen = !applicationOpen">{{ applicationOpen ? '收起' : '填写申请' }} <ChevronDown :size="15" /></button></header>
+      <div v-if="marketplace.merchantStatus === 'pending'" class="review-state"><span class="review-state-icon"><Clock3 :size="22" /></span><div><strong>{{ marketplace.application?.shopName }} · 等待平台审核</strong><p>提交于 {{ marketplace.application?.submittedAt }}。审核结果会显示在这里。</p></div><span class="status-label status-pending"><i />审核中</span></div>
+      <div v-else-if="marketplace.merchantStatus === 'revision'" class="revision-note"><CircleAlert :size="17" /><span>平台反馈：{{ marketplace.application?.note || '请补充经营信息后重新提交。' }}</span></div>
+      <form v-if="applicationOpen" class="application-form form-grid" @submit.prevent="sendApplication">
+        <label class="field-label">店铺名称<input v-model.trim="applicationForm.shopName" required maxlength="40" placeholder="例如：街角麦香" /></label>
+        <label class="field-label">联系人<input v-model.trim="applicationForm.contactName" required maxlength="20" placeholder="姓名" /></label>
+        <label class="field-label">联系电话<input v-model.trim="applicationForm.phone" required inputmode="tel" type="tel" pattern="[+]?[0-9 ]{7,20}" placeholder="用于订单联系" /></label>
+        <label class="field-label">主要经营分类<span class="select-with-icon"><select v-model="applicationForm.categoryId" aria-label="主要经营分类" required><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><ChevronDown :size="15" /></span></label>
+        <label class="field-label field-wide">门店地址<input v-model.trim="applicationForm.address" required maxlength="120" placeholder="街道、门牌号或商场楼层" /></label>
+        <div class="form-actions field-wide"><span>演示审核由平台管理页处理。</span><button class="button button-primary" type="submit">提交入驻申请 <ArrowRight :size="16" /></button></div>
+      </form>
+      <div v-else-if="marketplace.merchantStatus === 'none'" class="application-prompt"><span>正在寻找愿意分享当日余量的小店</span><button class="button button-primary" type="button" @click="applicationOpen = true">申请入驻 <ArrowRight :size="16" /></button></div>
+    </section>
+
+    <template v-if="marketplace.merchantStatus === 'approved'">
+      <section class="seller-work-section">
+        <header class="section-heading seller-section-heading"><div><span class="section-kicker">TODAY'S SURPLUS</span><h2>今日余量 <span class="catalog-count">{{ storeOffers.length.toString().padStart(2, '0') }}</span></h2></div><button class="button button-ink" type="button" @click="publishingOpen = !publishingOpen"><Plus :size="17" /> 发布余量</button></header>
+        <form v-if="publishingOpen" class="publish-form form-grid" @submit.prevent="publishOffer">
+          <label class="field-label">商品名称<input v-model.trim="newOffer.name" required maxlength="60" placeholder="例如：今晚的烘焙组合" /></label>
+          <label class="field-label">商品分类<span class="select-with-icon"><select v-model="newOffer.categoryId" aria-label="商品分类"><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><ChevronDown :size="15" /></span></label>
+          <label class="field-label">售价（元）<input v-model.number="newOffer.price" required type="number" min="0.01" step="0.01" /></label>
+          <label class="field-label">日常价（元）<input v-model.number="newOffer.originalPrice" required type="number" min="0.01" step="0.01" /></label>
+          <label class="field-label">剩余数量<input v-model.number="newOffer.stock" required type="number" min="1" step="1" /></label>
+          <label class="field-label">每份规格<input v-model.trim="newOffer.unit" required maxlength="30" placeholder="2 个 / 袋" /></label>
+          <label class="field-label">开始取货<input v-model="newOffer.pickupStart" required type="time" /></label>
+          <label class="field-label">结束取货<input v-model="newOffer.pickupEnd" required type="time" /></label>
+          <label class="field-label field-wide">商品说明<textarea v-model.trim="newOffer.description" maxlength="180" rows="2" placeholder="组成、保存方式或取货提醒" /></label>
+          <div class="form-actions field-wide"><span>提交后会显示在用户端商品列表。</span><button class="button button-primary" type="submit">发布到今日余量 <ArrowRight :size="16" /></button></div>
+        </form>
+
+        <div v-if="storeOffers.length" class="seller-offer-list">
+          <article v-for="offer in storeOffers" :key="offer.id" class="seller-offer-row">
+            <div v-if="editingId !== offer.id" class="seller-offer-summary">
+              <div class="seller-product-monogram">{{ offer.name.slice(0, 1) }}</div>
+              <div class="seller-product-copy"><div><strong>{{ offer.name }}</strong><span class="offer-state" :class="`offer-state-${offer.status}`">{{ offer.status === 'active' ? '在售' : offer.status === 'hidden' ? '已下架' : '草稿' }}</span></div><small>{{ marketplace.categories.find((item) => item.id === offer.categoryId)?.name ?? '其他' }} · {{ offer.unit }} · {{ offer.pickupStart }}—{{ offer.pickupEnd }}</small></div>
+              <div class="seller-product-numbers"><strong>¥{{ offer.price.toFixed(2) }}</strong><span>余量 {{ offer.stock }}</span></div>
+              <div class="seller-row-actions"><button class="icon-action" type="button" :aria-label="`编辑${offer.name}`" @click="startEditing(offer)">编辑</button><button class="icon-action icon-action-danger" type="button" :aria-label="`删除${offer.name}`" @click="removeOffer(offer)"><Trash2 :size="15" /></button></div>
+            </div>
+            <form v-else class="seller-edit-form form-grid" @submit.prevent="saveOffer(offer)">
+              <label class="field-label">名称<input v-model.trim="editDraft.name" required maxlength="60" /></label>
+              <label class="field-label">规格<input v-model.trim="editDraft.unit" required maxlength="30" /></label>
+              <label class="field-label">售价<input v-model.number="editDraft.price" required type="number" min="0.01" step="0.01" /></label>
+              <label class="field-label">日常价<input v-model.number="editDraft.originalPrice" required type="number" min="0.01" step="0.01" /></label>
+              <label class="field-label">余量<input v-model.number="editDraft.stock" required type="number" min="0" step="1" /></label>
+              <label class="field-label">开始取货<input v-model="editDraft.pickupStart" required type="time" /></label>
+              <label class="field-label">结束取货<input v-model="editDraft.pickupEnd" required type="time" /></label>
+              <label class="field-label field-wide">说明<textarea v-model.trim="editDraft.description" rows="2" maxlength="180" /></label>
+              <div class="form-actions field-wide"><button class="text-action" type="button" @click="editingId = null">取消</button><button class="button button-primary" type="submit"><Check :size="16" /> 保存修改</button></div>
+            </form>
+            <div class="seller-offer-quick-actions"><button v-if="offer.status === 'active'" type="button" @click="updateOffer(offer.id, { status: 'hidden' })">暂时下架</button><button v-else type="button" @click="updateOffer(offer.id, { status: 'active' })">重新上架</button><span>商品编号 {{ offer.id }}</span></div>
+          </article>
+        </div>
+        <div v-else class="seller-empty-inline"><PackageCheck :size="22" /><span>还没有发布余量</span><button type="button" @click="publishingOpen = true">发布第一份</button></div>
+      </section>
+
+      <section class="seller-work-section seller-orders-section">
+        <header class="section-heading seller-section-heading"><div><span class="section-kicker">PICKUP DESK</span><h2>到店订单 <span class="catalog-count">{{ storeOrders.length.toString().padStart(2, '0') }}</span></h2></div><div class="segmented-control"><button :class="{ active: orderScope === 'action' }" type="button" @click="orderScope = 'action'">待处理</button><button :class="{ active: orderScope === 'all' }" type="button" @click="orderScope = 'all'">全部订单</button></div></header>
+        <div v-if="visibleOrders.length" class="merchant-order-list">
+          <article v-for="order in visibleOrders" :key="order.id" class="merchant-order-card">
+            <header><div><span class="order-number">{{ order.id }}</span><small>{{ order.createdAt }}</small></div><span class="status-label" :class="`status-${order.status}`"><i />{{ order.status === 'pending' ? '待确认' : order.status === 'ready' ? '待取货' : order.status === 'completed' ? '已完成' : order.status === 'rejected' ? '已婉拒' : order.status === 'cancelled' ? '已取消' : '已逾期' }}</span></header>
+            <div class="merchant-order-lines"><div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`"><strong>{{ line.name }}</strong><span>×{{ line.quantity }} · ¥{{ (line.price * line.quantity).toFixed(2) }}</span></div></div>
+            <footer v-if="order.status === 'pending'" class="merchant-order-actions"><span><strong>¥{{ order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0).toFixed(2) }}</strong> · 顾客到店付款</span><div><button class="text-action danger-action" type="button" @click="rejectOrder(order)">婉拒</button><button class="button button-primary" type="button" @click="updateOrderStatus(order.id, 'ready')"><Check :size="15" /> 确认并备货</button></div></footer>
+            <footer v-else-if="order.status === 'ready'" class="merchant-verify-row"><label>顾客取货码<input v-model="codeEntries[order.id]" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" :aria-label="`${order.id}顾客取货码`" /></label><button class="button button-primary" type="button" @click="verifyPickupCode(order.id, codeEntries[order.id] ?? '')"><Check :size="15" /> 核销取货</button><button class="text-action danger-action" type="button" @click="updateOrderStatus(order.id, 'expired')">标记逾期</button></footer>
+            <footer v-else class="merchant-order-closed"><span>{{ order.address }} · {{ order.pickupStart }}—{{ order.pickupEnd }}</span><span>{{ order.status === 'completed' ? '核销完成' : '订单已结束' }}</span></footer>
+          </article>
+        </div>
+        <div v-else class="seller-empty-inline"><Clock3 :size="21" /><span>{{ orderScope === 'action' ? '暂时没有待处理订单' : '还没有顾客下单' }}</span><RouterLink to="/">去用户端看看 <ArrowRight :size="14" /></RouterLink></div>
+      </section>
+    </template>
+
+    <div class="prototype-note"><BadgeCheck :size="14" /> 演示版使用同一浏览器数据。正式多端通知、账号权限和库存事务由后端实现。</div>
+  </div>
+</template>
