@@ -1,0 +1,224 @@
+package cn.shihui;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+class OrderService {
+  private final Database db;
+  private final EventHub hub;
+  private final ManagementService management;
+  private final TransactionTemplate transactions;
+  private final SecureRandom random = new SecureRandom();
+
+  OrderService(
+      Database db, EventHub hub, ManagementService management, TransactionTemplate transactions) {
+    this.db = db;
+    this.hub = hub;
+    this.management = management;
+    this.transactions = transactions;
+  }
+
+  @Transactional
+  public String create(AuthService.Actor user, OrderInput input) {
+    // Serialize retries from the same account, then lock products in a stable order.
+    db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
+    List<Map<String, Object>> previous =
+        db.rows(
+            "SELECT id FROM pickup_orders WHERE user_id=? AND request_key=?",
+            user.id(),
+            input.requestKey());
+    if (!previous.isEmpty()) return Database.str(previous.get(0), "id");
+    Map<String, Integer> quantities = new TreeMap<>();
+    for (OrderLineInput line : input.lines()) {
+      if (quantities.putIfAbsent(line.offerId(), line.quantity()) != null)
+        throw new ApiException(400, "同一商品不能重复传入");
+    }
+    List<Map<String, Object>> offers = new ArrayList<>();
+    String storeId = null;
+    LocalDateTime start = null, end = null;
+    for (var line : quantities.entrySet()) {
+      Map<String, Object> offer =
+          db.one("SELECT * FROM offers WHERE id=? FOR UPDATE", line.getKey());
+      if (!"active".equals(offer.get("status"))
+          || !Database.time(offer, "pickupEnd").isAfter(db.now())
+          || Database.number(offer, "stock") < line.getValue())
+        throw new ApiException(409, "商品已售罄、下架或超过取货时间，请核对购物袋");
+      if (storeId != null && !storeId.equals(offer.get("storeId")))
+        throw new ApiException(400, "一笔订单只能预订同一家门店");
+      storeId = Database.str(offer, "storeId");
+      LocalDateTime a = Database.time(offer, "pickupStart"), b = Database.time(offer, "pickupEnd");
+      start = start == null || a.isAfter(start) ? a : start;
+      end = end == null || b.isBefore(end) ? b : end;
+      offers.add(offer);
+    }
+    if (start == null || end == null || !end.isAfter(start))
+      throw new ApiException(400, "商品的取货时段不重合，请分开预订");
+    Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", storeId);
+    if (user.id().equals(store.get("ownerId"))) throw new ApiException(400, "不能预订自己门店的商品");
+    String id = "SH" + db.id().replace("-", "");
+    String code = String.format("%06d", random.nextInt(1_000_000));
+    db.update(
+        "INSERT INTO"
+            + " pickup_orders(id,user_id,store_id,store_name,address,pickup_start,pickup_end,created_at,status,pickup_code,request_key)"
+            + " VALUES(?,?,?,?,?,?,?,?,'pending',?,?)",
+        id,
+        user.id(),
+        storeId,
+        store.get("name"),
+        store.get("address"),
+        start,
+        end,
+        db.now(),
+        code,
+        input.requestKey());
+    for (Map<String, Object> offer : offers) {
+      int quantity = quantities.get(offer.get("id"));
+      db.update(
+          "UPDATE offers SET stock=stock-?,version=version+1 WHERE id=?",
+          quantity,
+          offer.get("id"));
+      db.update(
+          "INSERT INTO order_lines(id,order_id,offer_id,category_id,name,unit,price,quantity,image)"
+              + " VALUES(?,?,?,?,?,?,?,?,?)",
+          db.id(),
+          id,
+          offer.get("id"),
+          offer.get("categoryId"),
+          offer.get("name"),
+          offer.get("unit"),
+          offer.get("price"),
+          quantity,
+          offer.get("image"));
+    }
+    management.notifyUser(
+        Database.str(store, "ownerId"),
+        "收到新的预订",
+        user.displayName() + " 预订了 " + offers.size() + " 款好食，请及时确认",
+        "/seller");
+    management.notifyUser(user.id(), "预订已提交", store.get("name") + " 将为你确认余量", "/orders");
+    hub.changed();
+    return id;
+  }
+
+  @Transactional
+  public void transition(AuthService.Actor user, String id, String target) {
+    Map<String, Object> order = db.one("SELECT * FROM pickup_orders WHERE id=? FOR UPDATE", id);
+    Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", order.get("storeId"));
+    String status = Database.str(order, "status");
+    boolean customer = user.id().equals(order.get("userId")),
+        merchant = user.id().equals(store.get("ownerId"));
+    if (!customer && !merchant) throw ApiException.missing();
+    if (target.equals("cancelled")) {
+      if (!customer) throw new ApiException(403, "只有预订人可以取消订单");
+      if (!List.of("pending", "ready").contains(status)) throw new ApiException(409, "这笔订单现在不能取消");
+    } else {
+      if (!merchant) throw new ApiException(403, "只有所属门店可以处理订单");
+      if (target.equals("expired")) {
+        if (!List.of("pending", "ready").contains(status)
+            || Database.time(order, "pickupEnd").isAfter(db.now()))
+          throw new ApiException(409, "尚未超过取货时间或订单已结束");
+      } else if (!status.equals("pending") || !List.of("ready", "rejected").contains(target))
+        throw new ApiException(409, "订单状态已变化，请刷新后重试");
+    }
+    if (!target.equals("expired") && !Database.time(order, "pickupEnd").isAfter(db.now()))
+      throw new ApiException(409, "订单已超过取货时间");
+    if (target.equals("cancelled") || target.equals("rejected")) release(order);
+    setStatus(order, target);
+  }
+
+  @Transactional
+  public String verify(AuthService.Actor user, String id, String code) {
+    Map<String, Object> order = db.one("SELECT * FROM pickup_orders WHERE id=? FOR UPDATE", id);
+    Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", order.get("storeId"));
+    if (!user.id().equals(store.get("ownerId"))) throw ApiException.missing();
+    if (!"ready".equals(order.get("status"))) throw new ApiException(409, "只有待取货订单可以核销，请勿重复操作");
+    if (db.now().isBefore(Database.time(order, "pickupStart"))
+        || !Database.time(order, "pickupEnd").isAfter(db.now()))
+      throw new ApiException(409, "请在订单约定的取货时段内核销");
+    LocalDateTime locked = (LocalDateTime) order.get("verifyLockedUntil");
+    if (locked != null && locked.isAfter(db.now())) return "尝试次数过多，请 5 分钟后重试";
+    boolean matches =
+        MessageDigest.isEqual(
+            code.getBytes(StandardCharsets.UTF_8),
+            Database.str(order, "pickupCode").getBytes(StandardCharsets.UTF_8));
+    if (!matches) {
+      int attempts = (locked != null ? 0 : Database.number(order, "verifyAttempts")) + 1;
+      db.update(
+          "UPDATE pickup_orders SET verify_attempts=?,verify_locked_until=? WHERE id=?",
+          attempts,
+          attempts >= 5 ? db.now().plusMinutes(5) : null,
+          id);
+      // Return the validation result so failed-attempt counters still commit.
+      return attempts >= 5 ? "尝试次数过多，请 5 分钟后重试" : "取货码不匹配，请核对顾客订单";
+    }
+    db.update(
+        "INSERT INTO pickup_verifications(id,order_id,operator_id,created_at) VALUES(?,?,?,?)",
+        db.id(),
+        id,
+        user.id(),
+        db.now());
+    setStatus(order, "completed");
+    return null;
+  }
+
+  private void release(Map<String, Object> order) {
+    for (Map<String, Object> line :
+        db.rows(
+            "SELECT offer_id,quantity FROM order_lines WHERE order_id=? ORDER BY offer_id",
+            order.get("id"))) {
+      Map<String, Object> offer =
+          db.one("SELECT pickup_end FROM offers WHERE id=? FOR UPDATE", line.get("offerId"));
+      if (Database.time(offer, "pickupEnd").isAfter(db.now()))
+        db.update(
+            "UPDATE offers SET stock=stock+?,version=version+1 WHERE id=?",
+            line.get("quantity"),
+            line.get("offerId"));
+    }
+  }
+
+  private void setStatus(Map<String, Object> order, String status) {
+    db.update("UPDATE pickup_orders SET status=? WHERE id=?", status, order.get("id"));
+    String title =
+        switch (status) {
+          case "ready" -> "商家已确认，可以按时取货";
+          case "completed" -> "取货已完成";
+          case "cancelled" -> "预订已取消";
+          case "rejected" -> "商家暂时无法接单";
+          default -> "订单已超过取货时间";
+        };
+    String owner =
+        Database.str(
+            db.one("SELECT owner_id FROM stores WHERE id=?", order.get("storeId")), "ownerId");
+    management.notifyUser(
+        Database.str(order, "userId"),
+        title,
+        order.get("storeName") + " · 订单 " + order.get("id"),
+        "/orders");
+    management.notifyUser(owner, title, "订单 " + order.get("id"), "/seller");
+    hub.changed();
+  }
+
+  public void expire() {
+    for (Map<String, Object> entry :
+        db.rows(
+            "SELECT id FROM pickup_orders WHERE status IN ('pending','ready') AND pickup_end<=?"
+                + " ORDER BY pickup_end LIMIT 100",
+            db.now())) {
+      transactions.executeWithoutResult(
+          tx -> {
+            Map<String, Object> order =
+                db.one("SELECT * FROM pickup_orders WHERE id=? FOR UPDATE", entry.get("id"));
+            if (List.of("pending", "ready").contains(order.get("status"))
+                && !Database.time(order, "pickupEnd").isAfter(db.now()))
+              setStatus(order, "expired");
+          });
+    }
+  }
+}

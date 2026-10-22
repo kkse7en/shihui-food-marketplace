@@ -1,0 +1,32 @@
+server:
+  address: ${API_BIND:127.0.0.1}
+  port: ${API_PORT:8080}
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+  error:
+    include-message: never
+spring:
+  application:
+    name: shihui-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3307/shihui?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:shihui}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: Asia/Shanghai
+  mvc:
+    async:
+      request-timeout: 1800000
+app:
+  zone: Asia/Shanghai
+  seed-demo: ${SEED_DEMO:false}
+  demo-password: ${DEMO_PASSWORD:}
