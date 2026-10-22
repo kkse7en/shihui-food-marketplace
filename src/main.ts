@@ -1,0 +1,29 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/inter'
+import App from './App.vue'
+import HomeView from './views/HomeView.vue'
+import OrdersView from './views/OrdersView.vue'
+import SellerView from './views/SellerView.vue'
+import AdminView from './views/AdminView.vue'
+import './style.css'
+
+const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior: () => ({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+  routes: [
+    { path: '/', name: 'home', component: HomeView, meta: { title: '附近好食' } },
+    { path: '/favorites', name: 'favorites', component: HomeView, meta: { title: '我的收藏' } },
+    { path: '/orders', name: 'orders', component: OrdersView, meta: { title: '我的订单' } },
+    { path: '/seller', name: 'seller', component: SellerView, meta: { title: '小店工作台' } },
+    { path: '/admin', name: 'admin', component: AdminView, meta: { title: '平台管理' } },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+})
+
+router.afterEach((to) => {
+  document.title = `${String(to.meta.title ?? '附近好食')} · 拾惠`
+})
+
+createApp(App).use(router).mount('#app')
