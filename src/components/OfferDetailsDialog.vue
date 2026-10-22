@@ -24,7 +24,7 @@ const { dialog } = useDialog(computed(() => props.offer !== null), () => emit('c
           <button class="icon-button detail-close" aria-label="关闭商品详情" type="button" @click="emit('close')"><X :size="20" /></button>
           <div class="detail-photo">
             <CategoryIllustration :category-id="offer.categoryId" />
-            <img :src="offer.image" :alt="offer.name" @error="($event.target as HTMLImageElement).hidden = true" />
+            <img v-if="offer.image" :src="offer.image" :alt="offer.name" @error="($event.target as HTMLImageElement).hidden = true" />
             <span class="detail-ribbon">今天的好食，不多等</span>
           </div>
           <div class="detail-content">
@@ -32,7 +32,7 @@ const { dialog } = useDialog(computed(() => props.offer !== null), () => emit('c
             <h2>{{ offer.name }}</h2>
             <p class="detail-description">{{ offer.description }}</p>
             <div class="detail-facts">
-              <div><Clock3 :size="17" /><span><b>{{ offer.pickupStart }}—{{ offer.pickupEnd }}</b><small>到店取货时段</small></span></div>
+              <div><Clock3 :size="17" /><span><b>{{ offer.pickupDate }} · {{ offer.pickupStart }}—{{ offer.pickupEnd }}</b><small>到店取货时段</small></span></div>
               <div><MapPin :size="17" /><span><b>{{ offer.address }}</b><small>{{ offer.distance }} · 具体位置以门店信息为准</small></span></div>
               <div><Check :size="17" /><span><b>{{ offer.unit }}</b><small>每份规格</small></span></div>
             </div>

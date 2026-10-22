@@ -8,6 +8,7 @@ import OrdersView from './views/OrdersView.vue'
 import SellerView from './views/SellerView.vue'
 import AdminView from './views/AdminView.vue'
 import './style.css'
+import { initializeMarketplace } from './store/marketplace'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,3 +28,4 @@ router.afterEach((to) => {
 })
 
 createApp(App).use(router).mount('#app')
+initializeMarketplace()

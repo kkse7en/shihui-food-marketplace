@@ -10,6 +10,9 @@ export interface FoodCategory {
 
 export interface FoodOffer {
   id: string
+  storeId: string
+  version: number
+  pickupDate: string
   name: string
   categoryId: CategoryId
   description: string
@@ -35,6 +38,7 @@ export interface CartLine {
 }
 
 export interface PickupOrderLine {
+  categoryId: CategoryId
   offerId: string
   name: string
   unit: string
@@ -45,6 +49,9 @@ export interface PickupOrderLine {
 
 export interface PickupOrder {
   id: string
+  userId: string
+  storeId: string
+  pickupDate: string
   code: string
   storeName: string
   address: string
@@ -71,4 +78,20 @@ export interface ToastMessage {
   id: number
   message: string
   tone: 'success' | 'info' | 'error'
+}
+
+export interface Account {
+  id: string
+  username: string
+  displayName: string
+  role: 'CUSTOMER' | 'MERCHANT' | 'ADMIN'
+}
+
+export interface Notification {
+  id: string
+  title: string
+  message: string
+  link: string
+  isRead: boolean
+  createdAt: string
 }

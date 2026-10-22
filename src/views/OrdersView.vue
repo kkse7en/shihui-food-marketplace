@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowRight, Check, Clock3, MapPin, RotateCcw, ShoppingBag, X } from 'lucide-vue-next'
+import { ArrowRight, Check, Clock3, MapPin, ShoppingBag, X } from 'lucide-vue-next'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
-import { marketplace, updateOrderStatus } from '../store/marketplace'
+import AccessGate from '../components/AccessGate.vue'
+import { marketplace, customerOrders, updateOrderStatus } from '../store/marketplace'
 import type { OrderStatus, PickupOrder } from '../types'
 
 type OrderFilter = 'all' | 'waiting' | 'pickup' | 'finished' | 'other'
@@ -25,14 +26,14 @@ const descriptions: Record<OrderStatus, string> = {
   rejected: '商家无法接单，预留名额已释放。',
   expired: '取货时间已过，订单未完成核销。',
 }
-const visibleOrders = computed(() => marketplace.orders.filter((order) => {
+const visibleOrders = computed(() => customerOrders.value.filter((order) => {
   if (filter.value === 'waiting') return order.status === 'pending'
   if (filter.value === 'pickup') return order.status === 'ready'
   if (filter.value === 'finished') return order.status === 'completed'
   if (filter.value === 'other') return ['cancelled', 'rejected', 'expired'].includes(order.status)
   return true
 }))
-const openOrders = computed(() => marketplace.orders.filter((order) => order.status === 'pending' || order.status === 'ready').length)
+const openOrders = computed(() => customerOrders.value.filter((order) => order.status === 'pending' || order.status === 'ready').length)
 
 function orderTotal(order: PickupOrder) {
   return order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
@@ -44,11 +45,12 @@ function cancelOrder(order: PickupOrder) {
 </script>
 
 <template>
-  <div class="page-shell orders-page">
+  <AccessGate v-if="!marketplace.user" />
+  <div v-else class="page-shell orders-page">
     <section class="page-masthead">
       <div>
         <span class="eyebrow"><span class="eyebrow-mark"><ShoppingBag :size="15" /></span> YOUR PICKUPS</span>
-        <h1>我的订单<span class="masthead-count">{{ marketplace.orders.length.toString().padStart(2, '0') }}</span></h1>
+        <h1>我的订单<span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
         <p>预订记录、取货时间和取货码都在这里。</p>
       </div>
       <RouterLink class="button button-primary" to="/"><span>继续逛好食</span><ArrowRight :size="16" /></RouterLink>
@@ -61,26 +63,26 @@ function cancelOrder(order: PickupOrder) {
     </div>
 
     <div class="order-filter-row" role="tablist" aria-label="订单状态筛选">
-      <button v-for="item in filters" :key="item.id" class="order-filter-tab" :class="{ active: filter === item.id }" role="tab" :aria-selected="filter === item.id" type="button" @click="filter = item.id">{{ item.label }}<span v-if="item.id === 'waiting' && marketplace.orders.some((order) => order.status === 'pending')">{{ marketplace.orders.filter((order) => order.status === 'pending').length }}</span></button>
+      <button v-for="item in filters" :key="item.id" class="order-filter-tab" :class="{ active: filter === item.id }" role="tab" :aria-selected="filter === item.id" type="button" @click="filter = item.id">{{ item.label }}<span v-if="item.id === 'waiting' && customerOrders.some((order) => order.status === 'pending')">{{ customerOrders.filter((order) => order.status === 'pending').length }}</span></button>
     </div>
 
     <section v-if="visibleOrders.length" class="order-list" aria-label="订单列表">
       <article v-for="order in visibleOrders" :key="order.id" class="order-card" :class="`order-${order.status}`">
         <header class="order-card-head">
-          <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ order.createdAt }}</small></div></div>
+          <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ order.createdAt.replace('T', ' ').slice(0, 16) }}</small></div></div>
           <span class="status-label" :class="`status-${order.status}`"><i />{{ labels[order.status] }}</span>
         </header>
         <div class="order-card-main">
           <div class="order-lines">
             <div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`" class="order-line">
-              <div class="order-item-art"><CategoryIllustration :category-id="marketplace.offers.find((offer) => offer.id === line.offerId)?.categoryId ?? 'bakery'" /></div>
+              <div class="order-item-art"><CategoryIllustration :category-id="line.categoryId" /></div>
               <div class="order-item-name"><strong>{{ line.name }}</strong><span>{{ line.unit }} · ×{{ line.quantity }}</span></div>
               <strong class="order-line-price">¥{{ (line.price * line.quantity).toFixed(2) }}</strong>
             </div>
           </div>
           <aside class="order-pickup-panel">
             <div class="pickup-panel-title"><MapPin :size="15" /><span>到店自提</span></div>
-            <strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
+            <small>{{ order.pickupDate }}</small><strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
             <p>{{ order.address }}</p>
             <div v-if="order.status === 'ready'" class="pickup-code-block">
               <small>向店员出示取货码</small>
@@ -91,7 +93,7 @@ function cancelOrder(order: PickupOrder) {
         </div>
         <footer class="order-card-foot">
           <span>订单号 <b>{{ order.id }}</b></span>
-          <div><strong>到店应付 <b>¥{{ orderTotal(order).toFixed(2) }}</b></strong><button v-if="order.status === 'pending' || order.status === 'ready'" class="order-cancel-button" type="button" @click="cancelOrder(order)"><X :size="14" />取消预订</button></div>
+          <div><strong>到店应付 <b>¥{{ orderTotal(order).toFixed(2) }}</b></strong><button v-if="order.status === 'pending' || order.status === 'ready'" class="order-cancel-button" :disabled="marketplace.busy" type="button" @click="cancelOrder(order)"><X :size="14" />取消预订</button></div>
         </footer>
       </article>
     </section>
@@ -99,10 +101,9 @@ function cancelOrder(order: PickupOrder) {
     <section v-else class="empty-state order-empty">
       <div class="empty-art"><div class="empty-bag"><ShoppingBag :size="34" /></div><span class="empty-star">✳</span></div>
       <span class="eyebrow">NOTHING HERE YET</span>
-      <h2>{{ marketplace.orders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
-      <p>{{ marketplace.orders.length ? '换个状态看看其他订单。' : '遇见喜欢的余量好食，就把它放进好食袋。' }}</p>
+      <h2>{{ customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
+      <p>{{ customerOrders.length ? '换个状态看看其他订单。' : '遇见喜欢的余量好食，就把它放进好食袋。' }}</p>
       <RouterLink class="button button-primary" to="/"><span>去发现今日好食</span><ArrowRight :size="16" /></RouterLink>
     </section>
-    <p class="prototype-note"><RotateCcw :size="13" /> 当前订单保存在此浏览器中，商家端演示操作会同步更新订单状态。</p>
   </div>
 </template>
