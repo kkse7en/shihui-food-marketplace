@@ -6,7 +6,7 @@ import CategoryIllustration from '../components/CategoryIllustration.vue'
 import HeroIllustration from '../components/HeroIllustration.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
-import { addToCart, availableOffers, marketplace, toggleFavorite } from '../store/marketplace'
+import { addToCart, availableOffers, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
 import type { CategoryId, FoodOffer } from '../types'
 
 const route = useRoute()
@@ -24,7 +24,7 @@ const isFavoritePage = computed(() => route.path === '/favorites')
 const offers = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase()
   const result = marketplace.offers.filter((offer) => {
-    if (offer.status !== 'active') return false
+    if (offer.status !== 'active' || !isOfferCurrent(offer)) return false
     if (categoryId.value && offer.categoryId !== categoryId.value) return false
     if (isFavoritePage.value && !marketplace.favorites.includes(offer.id)) return false
     if (inStockOnly.value && offer.stock < 1) return false
@@ -37,10 +37,17 @@ const offers = computed(() => {
   })
   if (sortOrder.value === 'price-asc') return [...result].sort((a, b) => a.price - b.price)
   if (sortOrder.value === 'price-desc') return [...result].sort((a, b) => b.price - a.price)
-  if (sortOrder.value === 'ending') return [...result].sort((a, b) => a.pickupEnd.localeCompare(b.pickupEnd))
+  if (sortOrder.value === 'ending') return [...result].sort((a, b) => `${a.pickupDate}T${a.pickupEnd}`.localeCompare(`${b.pickupDate}T${b.pickupEnd}`))
   return [...result].sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.price - b.price)
 })
 const activeFilters = computed(() => Number(!!categoryId.value) + Number(!!searchText.value) + Number(!!minPrice.value) + Number(!!maxPrice.value) + Number(pickupSlot.value !== 'any'))
+
+watch(() => marketplace.offers, () => {
+  if (!selectedOffer.value) return
+  const current = marketplace.offers.find(offer => offer.id === selectedOffer.value?.id)
+  selectedOffer.value = current?.status === 'active' && isOfferCurrent(current) ? current : null
+  detailQuantity.value = Math.max(1, Math.min(detailQuantity.value, current?.stock ?? 1))
+})
 
 watch(isFavoritePage, () => {
   categoryId.value = ''
