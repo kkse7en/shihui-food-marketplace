@@ -1,0 +1,57 @@
+package cn.shihui;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.util.List;
+
+record Credentials(
+    @NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,32}") String username,
+    @NotBlank @Size(min = 8, max = 72) String password) {}
+
+record Registration(
+    @NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,32}") String username,
+    @NotBlank @Size(min = 8, max = 72) String password,
+    @NotBlank @Size(max = 40) String displayName) {}
+
+record CategoryInput(
+    @NotBlank @Size(max = 18) String name, @NotBlank @Size(max = 60) String description) {}
+
+record ApplicationInput(
+    @NotBlank @Size(max = 40) String shopName,
+    @NotBlank @Size(max = 20) String contactName,
+    @NotBlank @Pattern(regexp = "[+]?[0-9 ]{7,20}") String phone,
+    @NotBlank @Size(max = 64) String categoryId,
+    @NotBlank @Size(max = 120) String address) {}
+
+record ReviewInput(
+    @Pattern(regexp = "approved|revision") @NotBlank String status,
+    @NotBlank @Size(max = 200) String note) {}
+
+record OfferInput(
+    @NotBlank @Size(max = 60) String name,
+    @NotBlank @Size(max = 64) String categoryId,
+    @NotBlank @Size(max = 500) String description,
+    @NotBlank @Size(max = 30) String unit,
+    @NotNull @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2)
+        BigDecimal price,
+    @NotNull @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2)
+        BigDecimal originalPrice,
+    @NotNull @Min(0) @Max(100000) Integer stock,
+    @NotBlank @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String pickupDate,
+    @NotBlank @Pattern(regexp = "[0-9]{2}:[0-9]{2}") String pickupStart,
+    @NotBlank @Pattern(regexp = "[0-9]{2}:[0-9]{2}") String pickupEnd,
+    @Size(max = 1000) String image,
+    @Pattern(regexp = "active|hidden|draft") String status,
+    @Min(0) Long version) {}
+
+record OrderLineInput(
+    @NotBlank @Size(max = 40) String offerId, @NotNull @Min(1) @Max(100000) Integer quantity) {}
+
+record OrderInput(
+    @NotEmpty @Size(max = 30) List<@Valid OrderLineInput> lines,
+    @NotBlank @Pattern(regexp = "[a-zA-Z0-9-]{16,80}") String requestKey) {}
+
+record StatusInput(@NotBlank @Pattern(regexp = "ready|cancelled|rejected|expired") String status) {}
+
+record VerifyInput(@NotBlank @Pattern(regexp = "[0-9]{6}") String code) {}

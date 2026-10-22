@@ -1,0 +1,516 @@
+package cn.shihui;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class MarketplaceIntegrationTest {
+  @Autowired MockMvc mvc;
+  @Autowired ObjectMapper json;
+  @Autowired Database db;
+  @Autowired DemoSeeder seeder;
+  @Autowired ManagementService management;
+  @Autowired OrderService orders;
+  @Autowired MarketplaceQuery query;
+  @Autowired EventHub hub;
+  @Autowired MutableClock clock;
+  final AuthService.Actor customer =
+      new AuthService.Actor("demo-customer", "customer", "顾客", "CUSTOMER");
+  final AuthService.Actor merchant =
+      new AuthService.Actor("demo-merchant-2", "merchant", "店长", "MERCHANT");
+
+  @TestConfiguration
+  static class TimeConfig {
+    @Bean
+    @Primary
+    MutableClock testClock() {
+      return new MutableClock();
+    }
+  }
+
+  static class MutableClock extends Clock {
+    Instant instant = Instant.parse("2026-10-22T11:15:00Z");
+
+    public ZoneId getZone() {
+      return ZoneId.of("Asia/Shanghai");
+    }
+
+    public Clock withZone(ZoneId zone) {
+      return Clock.fixed(instant, zone);
+    }
+
+    public Instant instant() {
+      return instant;
+    }
+  }
+
+  @BeforeEach
+  void reset() throws Exception {
+    try (var connection = Objects.requireNonNull(db.jdbc.getDataSource()).getConnection()) {
+      assertThat(connection.getMetaData().getURL()).contains("shihui_test");
+    }
+    clock.instant = Instant.parse("2026-10-22T11:15:00Z");
+    for (String table :
+        List.of(
+            "pickup_verifications",
+            "order_lines",
+            "pickup_orders",
+            "favorites",
+            "notifications",
+            "offers",
+            "application_reviews",
+            "stores",
+            "merchant_applications",
+            "categories",
+            "users")) db.update("DELETE FROM " + table);
+    seeder.run();
+  }
+
+  MockHttpSession login(String username) throws Exception {
+    return (MockHttpSession)
+        mvc.perform(
+                post("/api/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        json.writeValueAsBytes(
+                            Map.of("username", username, "password", "TestPass2026!"))))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+
+  String order(String offerId, int quantity, String key) {
+    return orders.create(
+        customer, new OrderInput(List.of(new OrderLineInput(offerId, quantity)), key));
+  }
+
+  String order(String offerId) {
+    return order(offerId, 1, UUID.randomUUID().toString());
+  }
+
+  OfferInput draft(String name, int stock) {
+    return new OfferInput(
+        name,
+        "bakery",
+        "当日制作，取回后尽快食用",
+        "1 份",
+        new BigDecimal("12.50"),
+        new BigDecimal("25.00"),
+        stock,
+        "2026-10-22",
+        "18:00",
+        "22:00",
+        "",
+        "active",
+        null);
+  }
+
+  JsonNode state(MockHttpSession session) throws Exception {
+    return json.readTree(
+        mvc.perform(get("/api/state").session(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  @Test
+  void authenticationCsrfAndRoleBoundaries() throws Exception {
+    mvc.perform(post("/api/auth/login").contentType("application/json").content("{}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/orders")
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    json.writeValueAsBytes(
+                        Map.of(
+                            "lines",
+                            List.of(Map.of("offerId", "offer-bread-set", "quantity", 1)),
+                            "requestKey",
+                            UUID.randomUUID().toString()))))
+        .andExpect(status().isUnauthorized());
+    MockHttpSession session = login("customer");
+    mvc.perform(
+            post("/api/admin/categories")
+                .session(session)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"name\":\"测试\",\"description\":\"测试分类\"}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            put("/api/seller/offers/offer-bread-set")
+                .session(session)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(draft("测试", 3))))
+        .andExpect(status().isNotFound());
+    assertThat(
+            db.one("SELECT password_hash FROM users WHERE username='customer'")
+                .get("passwordHash")
+                .toString())
+        .startsWith("$2a$")
+        .doesNotContain("TestPass");
+    assertThat(state(session).path("applications")).isEmpty();
+    mvc.perform(post("/api/auth/logout").session(session).with(csrf())).andExpect(status().isOk());
+    assertThat(session.isInvalid()).isTrue();
+  }
+
+  @Test
+  void categoriesCrudChangesDatabaseAndGuardsReferences() throws Exception {
+    MockHttpSession admin = login("admin");
+    String response =
+        mvc.perform(
+                post("/api/admin/categories")
+                    .session(admin)
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content("{\"name\":\"谷物主食\",\"description\":\"日常主食\"}"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = json.readTree(response).get("id").asText();
+    assertThat(db.count("SELECT COUNT(*) FROM categories WHERE id=?", id)).isEqualTo(1);
+    mvc.perform(
+            put("/api/admin/categories/" + id)
+                .session(admin)
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"name\":\"谷物杂粮\",\"description\":\"新说明\"}"))
+        .andExpect(status().isOk());
+    assertThat(db.one("SELECT name FROM categories WHERE id=?", id).get("name")).isEqualTo("谷物杂粮");
+    mvc.perform(delete("/api/admin/categories/" + id).session(admin).with(csrf()))
+        .andExpect(status().isOk());
+    assertThat(db.count("SELECT COUNT(*) FROM categories WHERE id=?", id)).isZero();
+    mvc.perform(delete("/api/admin/categories/bakery").session(admin).with(csrf()))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void admissionRevisionApprovalAndOwnership() throws Exception {
+    String name = "newshop";
+    MockHttpSession applicant =
+        (MockHttpSession)
+            mvc.perform(
+                    post("/api/auth/register")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(
+                            json.writeValueAsBytes(
+                                Map.of(
+                                    "username",
+                                    name,
+                                    "password",
+                                    "NewPass2026!",
+                                    "displayName",
+                                    "小店长",
+                                    "role",
+                                    "ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andReturn()
+                .getRequest()
+                .getSession(false);
+    ApplicationInput input =
+        new ApplicationInput("社区面包房", "王店长", "13800000001", "bakery", "文三路 18 号");
+    mvc.perform(
+            post("/api/applications")
+                .session(applicant)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+        .andExpect(status().isOk());
+    String id = state(applicant).path("application").path("id").asText();
+    MockHttpSession admin = login("admin");
+    mvc.perform(
+            put("/api/admin/applications/" + id)
+                .session(admin)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(new ReviewInput("revision", "补充门牌号"))))
+        .andExpect(status().isOk());
+    assertThat(state(applicant).path("notifications").toString()).contains("补充门牌号");
+    mvc.perform(
+            post("/api/applications")
+                .session(applicant)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+        .andExpect(status().isOk());
+    mvc.perform(
+            put("/api/admin/applications/" + id)
+                .session(admin)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(new ReviewInput("approved", "审核通过"))))
+        .andExpect(status().isOk());
+    assertThat(state(applicant).path("user").path("role").asText()).isEqualTo("MERCHANT");
+    assertThat(db.count("SELECT COUNT(*) FROM application_reviews WHERE application_id=?", id))
+        .isEqualTo(2);
+    assertThat(
+            db.count(
+                "SELECT COUNT(*) FROM stores WHERE owner_id=(SELECT user_id FROM"
+                    + " merchant_applications WHERE id=?)",
+                id))
+        .isEqualTo(1);
+    mvc.perform(delete("/api/seller/offers/offer-bread-set").session(applicant).with(csrf()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void inventoryIdempotencyCancellationAndNotifications() {
+    int before = db.count("SELECT stock FROM offers WHERE id='offer-bread-set'");
+    String key = UUID.randomUUID().toString(), id = order("offer-bread-set", 1, key);
+    assertThat(order("offer-bread-set", 1, key)).isEqualTo(id);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'"))
+        .isEqualTo(before - 1);
+    assertThat(db.count("SELECT COUNT(*) FROM notifications WHERE user_id=?", merchant.id()))
+        .isEqualTo(1);
+    assertThat(query.orders(merchant).get(0).get("code")).isEqualTo("");
+    orders.transition(customer, id, "cancelled");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(before);
+    assertThatThrownBy(() -> orders.transition(customer, id, "cancelled"))
+        .isInstanceOf(ApiException.class);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(before);
+  }
+
+  @Test
+  void noOversellingWithConcurrentCustomers() throws Exception {
+    db.update("UPDATE offers SET stock=1 WHERE id='offer-bread-set'");
+    db.update(
+        "INSERT INTO users(id,username,password_hash,display_name,role)"
+            + " VALUES('second','second','unused','另一顾客','CUSTOMER')");
+    AuthService.Actor other = new AuthService.Actor("second", "second", "另一顾客", "CUSTOMER");
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
+    try {
+      List<Future<Boolean>> futures = new ArrayList<>();
+      for (AuthService.Actor actor : List.of(customer, other))
+        futures.add(
+            pool.submit(
+                () -> {
+                  ready.countDown();
+                  start.await();
+                  try {
+                    orders.create(
+                        actor,
+                        new OrderInput(
+                            List.of(new OrderLineInput("offer-bread-set", 1)),
+                            UUID.randomUUID().toString()));
+                    return true;
+                  } catch (ApiException e) {
+                    assertThat(e.status).isEqualTo(409);
+                    return false;
+                  }
+                }));
+      assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+      start.countDown();
+      int successes = 0;
+      for (Future<Boolean> future : futures) if (future.get(10, TimeUnit.SECONDS)) successes++;
+      assertThat(successes).isEqualTo(1);
+      assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isZero();
+      assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isEqualTo(1);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void atomicRollbackWhenOneItemHasNoStock() {
+    int before = db.count("SELECT stock FROM offers WHERE id='offer-carrots'");
+    db.update("UPDATE offers SET stock=0 WHERE id='offer-tomatoes'");
+    assertThatThrownBy(
+            () ->
+                orders.create(
+                    customer,
+                    new OrderInput(
+                        List.of(
+                            new OrderLineInput("offer-carrots", 1),
+                            new OrderLineInput("offer-tomatoes", 1)),
+                        UUID.randomUUID().toString())))
+        .isInstanceOf(ApiException.class);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-carrots'")).isEqualTo(before);
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isZero();
+  }
+
+  @Test
+  void snapshotsSoftDeletionAndPhysicalDeletion() {
+    String unused = management.saveOffer(merchant, null, draft("可删除商品", 2));
+    management.deleteOffer(merchant, unused);
+    assertThat(db.count("SELECT COUNT(*) FROM offers WHERE id=?", unused)).isZero();
+    String id = order("offer-bread-set");
+    db.update("UPDATE offers SET name='修改后的名称',price=20.00 WHERE id='offer-bread-set'");
+    assertThat(db.one("SELECT name,price FROM order_lines WHERE order_id=?", id).get("name"))
+        .isEqualTo("今日烘焙小满袋");
+    management.deleteOffer(merchant, "offer-bread-set");
+    assertThat(db.one("SELECT status FROM offers WHERE id='offer-bread-set'").get("status"))
+        .isEqualTo("hidden");
+    orders.transition(customer, id, "cancelled");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(3);
+  }
+
+  @Test
+  void pickupCodeOwnershipAttemptsAndExactlyOnce() {
+    String id = order("offer-bread-set");
+    orders.transition(merchant, id, "ready");
+    String code =
+        Database.str(db.one("SELECT pickup_code FROM pickup_orders WHERE id=?", id), "pickupCode");
+    assertThat(query.orders(customer).get(0).get("code")).isEqualTo(code);
+    assertThat(query.orders(merchant).get(0).get("code")).isEqualTo("");
+    assertThatThrownBy(() -> orders.verify(customer, id, code)).isInstanceOf(ApiException.class);
+    String wrong = code.equals("000000") ? "000001" : "000000";
+    for (int i = 0; i < 5; i++) assertThat(orders.verify(merchant, id, wrong)).isNotNull();
+    assertThat(orders.verify(merchant, id, code)).contains("5 分钟");
+    clock.instant = clock.instant.plusSeconds(301);
+    assertThat(orders.verify(merchant, id, code)).isNull();
+    assertThatThrownBy(() -> orders.verify(merchant, id, code)).isInstanceOf(ApiException.class);
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_verifications WHERE order_id=?", id))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void expiredOrdersDoNotRestoreExpiredStock() {
+    String id = order("offer-bread-set");
+    assertThatThrownBy(() -> orders.transition(merchant, id, "expired"))
+        .isInstanceOf(ApiException.class);
+    clock.instant = clock.instant.plusSeconds(7200);
+    orders.expire();
+    assertThat(db.one("SELECT status FROM pickup_orders WHERE id=?", id).get("status"))
+        .isEqualTo("expired");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(2);
+    assertThatThrownBy(() -> order("offer-bread-set")).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void optimisticVersionRejectsStaleStockEdits() {
+    order("offer-bread-set");
+    OfferInput stale =
+        new OfferInput(
+            "编辑商品",
+            "bakery",
+            "说明",
+            "1 份",
+            new BigDecimal("15.90"),
+            new BigDecimal("36.00"),
+            3,
+            "2026-10-22",
+            "19:00",
+            "20:30",
+            "",
+            "active",
+            0L);
+    assertThatThrownBy(() -> management.saveOffer(merchant, "offer-bread-set", stale))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("已变化");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(2);
+  }
+
+  @Test
+  void invalidCalendarDatesReturnValidationErrorAndDoNotWrite() throws Exception {
+    MockHttpSession seller = login("merchant");
+    int count = db.count("SELECT COUNT(*) FROM offers");
+    var input = json.valueToTree(draft("日期校验", 2));
+    ((com.fasterxml.jackson.databind.node.ObjectNode) input).put("pickupDate", "2026-02-30");
+    mvc.perform(
+            post("/api/seller/offers")
+                .session(seller)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    ((com.fasterxml.jackson.databind.node.ObjectNode) input)
+        .put("pickupDate", "2026-10-22")
+        .put("pickupEnd", "25:00");
+    mvc.perform(
+            post("/api/seller/offers")
+                .session(seller)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+        .andExpect(status().isBadRequest());
+    assertThat(db.count("SELECT COUNT(*) FROM offers")).isEqualTo(count);
+  }
+
+  @Test
+  void eventReconnectReplacesOldStreamAndReturnsJsonErrors() throws Exception {
+    mvc.perform(get("/api/events").accept("text/event-stream"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith("application/json"));
+    MockHttpSession session = login("customer");
+    try {
+      mvc.perform(
+              get("/api/events")
+                  .session(session)
+                  .param("clientId", "bad")
+                  .accept("text/event-stream"))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentTypeCompatibleWith("application/json"));
+      var previous =
+          mvc.perform(
+                  get("/api/events")
+                      .session(session)
+                      .param("clientId", "browser-tab-1")
+                      .accept("text/event-stream"))
+              .andExpect(status().isOk())
+              .andExpect(request().asyncStarted())
+              .andReturn();
+      for (int i = 0; i < 8; i++) {
+        var current =
+            mvc.perform(
+                    get("/api/events")
+                        .session(session)
+                        .param("clientId", "browser-tab-1")
+                        .accept("text/event-stream"))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(previous)).andExpect(status().isOk());
+        previous = current;
+      }
+      for (int i = 2; i <= 5; i++) {
+        mvc.perform(
+                get("/api/events")
+                    .session(session)
+                    .param("clientId", "browser-tab-" + i)
+                    .accept("text/event-stream"))
+            .andExpect(status().isOk())
+            .andExpect(request().asyncStarted());
+      }
+      mvc.perform(
+              get("/api/events")
+                  .session(session)
+                  .param("clientId", "browser-tab-6")
+                  .accept("text/event-stream"))
+          .andExpect(status().isTooManyRequests())
+          .andExpect(content().contentTypeCompatibleWith("application/json"))
+          .andExpect(jsonPath("$.message").value("打开的页面过多，请关闭部分页面后重试"));
+    } finally {
+      hub.disconnect(session.getId());
+    }
+  }
+}
