@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useDialog } from '../composables/useDialog'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-vue-next'
-import CategoryIllustration from './CategoryIllustration.vue'
+import OfferArtwork from './OfferArtwork.vue'
 import { cartSubtotal, createOrder, marketplace, removeFromCart, setCartQuantity, isOfferCurrent } from '../store/marketplace'
 
 const router = useRouter()
@@ -44,8 +44,7 @@ async function checkout() {
           <div v-if="lines.length" class="cart-lines">
             <article v-for="line in lines" :key="line.offer.id" class="cart-line">
               <div class="cart-thumb">
-                <CategoryIllustration :category-id="line.offer.categoryId" />
-                <img v-if="line.offer.image" :src="line.offer.image" :alt="line.offer.name" @error="($event.target as HTMLImageElement).hidden = true" />
+                <OfferArtwork :offer="line.offer" />
               </div>
               <div class="cart-line-copy">
                 <small>{{ line.offer.storeName }}</small><h3>{{ line.offer.name }}</h3><span>{{ line.offer.unit }}<b v-if="line.quantity > line.offer.stock"> · 仅剩 {{ line.offer.stock }} 份</b></span>

@@ -4,10 +4,12 @@ import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/inter'
 import App from './App.vue'
 import HomeView from './views/HomeView.vue'
+import FavoritesView from './views/FavoritesView.vue'
 import OrdersView from './views/OrdersView.vue'
 import SellerView from './views/SellerView.vue'
 import AdminView from './views/AdminView.vue'
 import './style.css'
+import './styles/storefront.css'
 import { initializeMarketplace } from './store/marketplace'
 
 const router = createRouter({
@@ -15,7 +17,7 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
   routes: [
     { path: '/', name: 'home', component: HomeView, meta: { title: '附近好食' } },
-    { path: '/favorites', name: 'favorites', component: HomeView, meta: { title: '我的收藏' } },
+    { path: '/favorites', name: 'favorites', component: FavoritesView, meta: { title: '我的收藏' } },
     { path: '/orders', name: 'orders', component: OrdersView, meta: { title: '我的订单' } },
     { path: '/seller', name: 'seller', component: SellerView, meta: { title: '小店工作台' } },
     { path: '/admin', name: 'admin', component: AdminView, meta: { title: '平台管理' } },
