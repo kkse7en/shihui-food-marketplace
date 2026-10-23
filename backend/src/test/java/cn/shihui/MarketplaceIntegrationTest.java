@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 class MarketplaceIntegrationTest {
   @Autowired MockMvc mvc;
+  @Autowired AuthService authForTests;
   @Autowired ObjectMapper json;
   @Autowired Database db;
   @Autowired DemoSeeder seeder;
@@ -71,6 +72,10 @@ class MarketplaceIntegrationTest {
       assertThat(connection.getMetaData().getURL()).contains("shihui_test");
     }
     clock.instant = Instant.parse("2026-10-22T11:15:00Z");
+    Object target =
+        org.springframework.test.util.AopTestUtils.getUltimateTargetObject(authForTests);
+    ((Map<?, ?>) org.springframework.test.util.ReflectionTestUtils.getField(target, "attempts"))
+        .clear();
     for (String table :
         List.of(
             "pickup_verifications",
@@ -180,6 +185,166 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void registrationNeverCreatesAdministratorsAndMerchantNeedsApproval() throws Exception {
+    int admins = db.count("SELECT COUNT(*) FROM users WHERE role='ADMIN'");
+    for (String role : List.of("ADMIN", "admin", "UNKNOWN")) {
+      mvc.perform(
+              post("/api/auth/register")
+                  .with(csrf())
+                  .contentType("application/json")
+                  .content(
+                      json.writeValueAsBytes(
+                          Map.of(
+                              "username",
+                              "blocked_admin",
+                              "password",
+                              "NewPass2026!",
+                              "displayName",
+                              "未授权",
+                              "role",
+                              role))))
+          .andExpect(status().isBadRequest());
+    }
+    assertThat(db.count("SELECT COUNT(*) FROM users WHERE role='ADMIN'")).isEqualTo(admins);
+    assertThat(db.count("SELECT COUNT(*) FROM users WHERE username='blocked_admin'")).isZero();
+    var registration =
+        mvc.perform(
+                post("/api/auth/register")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        json.writeValueAsBytes(
+                            Map.of(
+                                "username",
+                                "first_shop",
+                                "password",
+                                "NewPass2026!",
+                                "displayName",
+                                "新店主",
+                                "role",
+                                "MERCHANT"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("MERCHANT"))
+            .andReturn();
+    MockHttpSession session = (MockHttpSession) registration.getRequest().getSession(false);
+    mvc.perform(
+            post("/api/seller/offers")
+                .session(session)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(draft("未经审核的商品", 2))))
+        .andExpect(status().isNotFound());
+    assertThat(state(session).path("storeId").isNull()).isTrue();
+    assertThat(db.count("SELECT COUNT(*) FROM offers WHERE name='未经审核的商品'")).isZero();
+    mvc.perform(
+            post("/api/auth/register")
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    json.writeValueAsBytes(
+                        Map.of(
+                            "username",
+                            "first_customer",
+                            "password",
+                            "NewPass2026!",
+                            "displayName",
+                            "新顾客",
+                            "role",
+                            "CUSTOMER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.role").value("CUSTOMER"));
+  }
+
+  @Test
+  void selectedLoginRoleMustMatchStoredIdentity() throws Exception {
+    var denied =
+        mvc.perform(
+                post("/api/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        json.writeValueAsBytes(
+                            Map.of(
+                                "username",
+                                "customer",
+                                "password",
+                                "TestPass2026!",
+                                "role",
+                                "ADMIN"))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ROLE_MISMATCH"))
+            .andReturn();
+    var deniedSession = denied.getRequest().getSession(false);
+    assertThat(deniedSession == null ? null : deniedSession.getAttribute("userId")).isNull();
+    for (var identity :
+        Map.of("customer", "CUSTOMER", "merchant", "MERCHANT", "admin", "ADMIN").entrySet()) {
+      mvc.perform(
+              post("/api/auth/login")
+                  .with(csrf())
+                  .contentType("application/json")
+                  .content(
+                      json.writeValueAsBytes(
+                          Map.of(
+                              "username",
+                              identity.getKey(),
+                              "password",
+                              "TestPass2026!",
+                              "role",
+                              identity.getValue()))))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.role").value(identity.getValue()));
+    }
+  }
+
+  @Test
+  void customerCannotApplyAsMerchantAndMerchantCannotPlaceCustomerOrders() throws Exception {
+    MockHttpSession buyer = login("customer"), seller = login("merchant");
+    mvc.perform(
+            post("/api/applications")
+                .session(buyer)
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    json.writeValueAsBytes(
+                        new ApplicationInput("不匹配店铺", "顾客", "13800000000", "bakery", "测试地址"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/orders")
+                .session(seller)
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    json.writeValueAsBytes(
+                        new OrderInput(
+                            List.of(new OrderLineInput("offer-bread-set", 1)),
+                            UUID.randomUUID().toString()))))
+        .andExpect(status().isForbidden());
+    mvc.perform(put("/api/favorites/offer-bread-set").session(seller).with(csrf()))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void administratorBootstrapIsIdempotentAndDoesNotElevateExistingUsers() {
+    var passwords = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
+    AdminBootstrap bootstrap =
+        new AdminBootstrap(db, passwords, "platform_owner", "OwnerPass2026!", "平台所有者");
+    bootstrap.run();
+    assertThat(db.count("SELECT COUNT(*) FROM users WHERE role='ADMIN'")).isEqualTo(1);
+    db.update("DELETE FROM users WHERE role='ADMIN'");
+    bootstrap.run();
+    bootstrap.run();
+    assertThat(db.count("SELECT COUNT(*) FROM users WHERE role='ADMIN'")).isEqualTo(1);
+    assertThat(db.one("SELECT username FROM users WHERE role='ADMIN'").get("username"))
+        .isEqualTo("platform_owner");
+    db.update("DELETE FROM users WHERE role='ADMIN'");
+    assertThatThrownBy(
+            () -> new AdminBootstrap(db, passwords, "customer", "OwnerPass2026!", "平台所有者").run())
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(db.one("SELECT role FROM users WHERE username='customer'").get("role"))
+        .isEqualTo("CUSTOMER");
+  }
+
+  @Test
   void categoriesCrudChangesDatabaseAndGuardsReferences() throws Exception {
     MockHttpSession admin = login("admin");
     String response =
@@ -229,9 +394,9 @@ class MarketplaceIntegrationTest {
                                     "displayName",
                                     "小店长",
                                     "role",
-                                    "ADMIN"))))
+                                    "MERCHANT"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andExpect(jsonPath("$.role").value("MERCHANT"))
                 .andReturn()
                 .getRequest()
                 .getSession(false);

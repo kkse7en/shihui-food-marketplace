@@ -27,6 +27,7 @@ class OrderService {
 
   @Transactional
   public String create(AuthService.Actor user, OrderInput input) {
+    if (!user.role().equals("CUSTOMER")) throw new ApiException(403, "请使用顾客账号预订好食");
     // Serialize retries from the same account, then lock products in a stable order.
     db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
     List<Map<String, Object>> previous =
@@ -62,17 +63,22 @@ class OrderService {
       throw new ApiException(400, "商品的取货时段不重合，请分开预订");
     Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", storeId);
     if (user.id().equals(store.get("ownerId"))) throw new ApiException(400, "不能预订自己门店的商品");
+    String phone =
+        Database.str(
+            db.one("SELECT phone FROM merchant_applications WHERE user_id=?", store.get("ownerId")),
+            "phone");
     String id = "SH" + db.id().replace("-", "");
     String code = String.format("%06d", random.nextInt(1_000_000));
     db.update(
         "INSERT INTO"
-            + " pickup_orders(id,user_id,store_id,store_name,address,pickup_start,pickup_end,created_at,status,pickup_code,request_key)"
-            + " VALUES(?,?,?,?,?,?,?,?,'pending',?,?)",
+            + " pickup_orders(id,user_id,store_id,store_name,address,store_phone,pickup_start,pickup_end,created_at,status,pickup_code,request_key)"
+            + " VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)",
         id,
         user.id(),
         storeId,
         store.get("name"),
         store.get("address"),
+        phone,
         start,
         end,
         db.now(),
@@ -199,7 +205,9 @@ class OrderService {
     management.notifyUser(
         Database.str(order, "userId"),
         title,
-        order.get("storeName") + " · 订单 " + order.get("id"),
+        status.equals("ready")
+            ? order.get("storeName") + " · 取货码已生成，请在我的订单查看取货码、门店地址和约定时段"
+            : order.get("storeName") + " · 订单 " + order.get("id"),
         "/orders");
     management.notifyUser(owner, title, "订单 " + order.get("id"), "/seller");
     hub.changed();

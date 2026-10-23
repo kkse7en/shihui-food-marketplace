@@ -57,6 +57,8 @@ class AuthService {
             found.isEmpty() ? dummyHash : Database.str(found.get(0), "passwordHash")))
       throw new ApiException(401, "账号或密码不正确");
     Actor actor = actor(found.get(0));
+    if (input.role() != null && !input.role().equals(actor.role()))
+      throw new ApiException(403, "账号与所选身份不符，请选择正确的登录入口", "ROLE_MISMATCH");
     establish(actor, request);
     return actor;
   }
@@ -66,6 +68,8 @@ class AuthService {
     rateLimit(request);
     if (input.password().getBytes(StandardCharsets.UTF_8).length > 72)
       throw new ApiException(400, "密码长度不能超过 72 字节");
+    String role = input.role() == null ? "CUSTOMER" : input.role();
+    if (!List.of("CUSTOMER", "MERCHANT").contains(role)) throw new ApiException(400, "仅开放顾客和商家注册");
     String username = input.username().toLowerCase(Locale.ROOT);
     String id = db.id();
     db.update(
@@ -74,8 +78,8 @@ class AuthService {
         username,
         passwords.encode(input.password()),
         input.displayName().trim(),
-        "CUSTOMER");
-    Actor actor = new Actor(id, username, input.displayName().trim(), "CUSTOMER");
+        role);
+    Actor actor = new Actor(id, username, input.displayName().trim(), role);
     establish(actor, request);
     return actor;
   }

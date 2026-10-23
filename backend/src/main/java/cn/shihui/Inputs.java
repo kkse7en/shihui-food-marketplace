@@ -7,12 +7,14 @@ import java.util.List;
 
 record Credentials(
     @NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,32}") String username,
-    @NotBlank @Size(min = 8, max = 72) String password) {}
+    @NotBlank @Size(min = 8, max = 72) String password,
+    @Pattern(regexp = "CUSTOMER|MERCHANT|ADMIN") String role) {}
 
 record Registration(
     @NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,32}") String username,
     @NotBlank @Size(min = 8, max = 72) String password,
-    @NotBlank @Size(max = 40) String displayName) {}
+    @NotBlank @Size(max = 40) String displayName,
+    @Pattern(regexp = "CUSTOMER|MERCHANT") String role) {}
 
 record CategoryInput(
     @NotBlank @Size(max = 18) String name, @NotBlank @Size(max = 60) String description) {}
