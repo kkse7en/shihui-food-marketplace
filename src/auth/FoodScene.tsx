@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Mascot } from 'page-mascot'
+import CursorMascot from './CursorMascot'
 import mascotAssets from './mascot-assets.json'
 
 const foods = [
@@ -39,20 +39,18 @@ function FoodCharacter({ kind, name, mood, cell, announcement, index, privacy, a
     if (!reduced) responseAnimation.current = responseHost.current?.animate(responses[kind], { duration: kind === 'croissant' ? 820 : 640, easing: 'cubic-bezier(.22,.61,.36,1)' }) ?? null
     responseTimer.current = window.setTimeout(() => setActive(false), 1100)
   }
-  const fixed = reduced || attentive
   const reaction = privacy || active
   const reactionCell = privacy ? 5 : active ? cell : 0
-  const position = reaction ? `${(reactionCell % 3) * 50}% ${Math.floor(reactionCell / 3) * 50}%` : attentive ? '50% 100%' : '50% 50%'
+  const position = reaction ? `${(reactionCell % 3) * 50}% ${Math.floor(reactionCell / 3) * 50}%` : '50% 50%'
   return (
     <div className={`food-character character-${kind} ${privacy ? 'is-private' : ''} ${active ? 'is-reacting' : ''} ${reduced ? 'is-reduced' : ''}`} data-kind={kind} data-reaction={privacy ? 'bashful' : active ? mood : 'none'} style={{ '--delay': `${index * 45}ms` } as CSSProperties}>
       <div className="character-motion">
         <div className="character-idle">
           <div ref={responseHost} className="character-response">
-            <div ref={mascotHost} className="mascot-interactive" onClickCapture={event => { event.stopPropagation(); react() }} style={{ visibility: privacy || fixed ? 'hidden' : 'visible', opacity: reaction ? 0 : 1 }}>
-              <Mascot directions={mascotAssets[kind].directions} reactions={mascotAssets[kind].reactions} size={240} className="food-mascot" label={name} />
+            <div ref={mascotHost} className="mascot-interactive" onClickCapture={event => { event.stopPropagation(); react() }} style={{ opacity: reaction ? 0 : 1 }}>
+              <CursorMascot directions={mascotAssets[kind].directions} size={240} className="food-mascot" label={name} attentive={attentive} />
             </div>
-            <div className="mascot-fixed sprite-frame" aria-hidden="true" style={{ backgroundImage: `url(${mascotAssets[kind][reaction ? 'reactions' : 'directions']})`, backgroundPosition: position, opacity: reaction || fixed ? 1 : 0 }} />
-            {(privacy || fixed) && <button type="button" className="mascot-accessible" aria-label={`和${name}打招呼`} onClick={react} />}
+            <div className="mascot-fixed sprite-frame" aria-hidden="true" style={{ backgroundImage: `url(${mascotAssets[kind][reaction ? 'reactions' : 'directions']})`, backgroundPosition: position, opacity: reaction ? 1 : 0 }} />
           </div>
         </div>
       </div>
@@ -104,17 +102,22 @@ export default function FoodScene({ privacy, attentive }: { privacy: boolean; at
       else { frame = 0; lastTime = 0 }
     }
     const wake = () => { if (!frame) frame = requestAnimationFrame(render) }
-    const move = (e: PointerEvent) => { if (e.pointerType === 'touch') return; pointer = { x: e.clientX, y: e.clientY }; wake() }
+    const move = (e: MouseEvent | PointerEvent) => {
+      if ('pointerType' in e && e.pointerType === 'touch') return
+      if ('sourceCapabilities' in e && (e.sourceCapabilities as { firesTouchEvents?: boolean } | null)?.firesTouchEvents) return
+      pointer = { x: e.clientX, y: e.clientY }; wake()
+    }
     const reset = () => { pointer = null; wake() }
     const observer = new MutationObserver(wake)
     observer.observe(container, { attributes: true, attributeFilter: ['data-private'] })
     window.addEventListener('pointermove', move, { passive: true })
+    window.addEventListener('mousemove', move, { passive: true })
     window.addEventListener('scroll', wake, { passive: true })
     document.documentElement.addEventListener('pointerleave', reset)
     wake()
     return () => {
       cancelAnimationFrame(frame); observer.disconnect()
-      window.removeEventListener('pointermove', move); window.removeEventListener('scroll', wake)
+      window.removeEventListener('pointermove', move); window.removeEventListener('mousemove', move); window.removeEventListener('scroll', wake)
       document.documentElement.removeEventListener('pointerleave', reset)
       characters.forEach(el => ['--follow-x', '--follow-y', '--follow-r'].forEach(p => el.style.removeProperty(p)))
     }
