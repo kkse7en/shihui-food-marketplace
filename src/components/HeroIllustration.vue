@@ -5,20 +5,27 @@ import CategoryIllustration from './CategoryIllustration.vue'
 <template>
   <div class="hero-illustration" aria-hidden="true">
     <svg class="market-sketch" viewBox="0 0 520 360" fill="none">
-      <ellipse cx="269" cy="281" rx="179" ry="29" fill="#fffef9" stroke="#193500" stroke-width="2.5" />
-      <path d="M112 282c40 20 224 26 313-2" stroke="#193500" stroke-width="2" stroke-linecap="round" />
-      <g transform="translate(58 111) rotate(-13 105 85) scale(2.25)">
-        <CategoryIllustration class="hero-food-art" width="96" height="80" category-id="bakery" />
+      <g class="hero-plate" stroke="#193500" stroke-linejoin="round">
+        <path d="M76 265c0 27 83 49 184 49s184-22 184-49v9c0 27-83 49-184 49S76 301 76 274Z" fill="#f5e9d0" stroke-width="2.5" />
+        <ellipse class="hero-plate-surface" cx="260" cy="265" rx="184" ry="49" fill="#fffef9" stroke-width="2.5" />
+        <ellipse cx="260" cy="265" rx="162" ry="34" stroke-width="1.7" />
       </g>
-      <g transform="translate(266 77) rotate(13 100 95) scale(2.2)">
+      <g fill="#e9dfc4">
+        <ellipse cx="190" cy="277" rx="65" ry="7" />
+        <ellipse cx="311" cy="283" rx="44" ry="6" />
+      </g>
+      <g class="hero-food-carrot" transform="translate(252 106) rotate(18 93.6 78) scale(1.95)">
         <CategoryIllustration class="hero-food-art" width="96" height="80" category-id="vegetable" />
       </g>
-      <g transform="translate(205 143) scale(2.05)">
+      <g class="hero-food-bread" transform="translate(77 122) rotate(-10 112.8 103.4) scale(2.35)">
+        <CategoryIllustration class="hero-food-art" width="96" height="80" category-id="bakery" />
+      </g>
+      <g class="hero-food-apple" transform="translate(219 172) scale(1.65)">
         <CategoryIllustration class="hero-food-art" width="96" height="80" category-id="fruit" />
       </g>
       <g stroke="#193500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m124 83 3-10 3 10 10 3-10 3-3 10-3-10-10-3Z" fill="#ffe443" />
-        <path d="m430 220 3-9 3 9 9 3-9 3-3 9-3-9-9-3Z" fill="#ff9a70" />
+        <path d="m111 94 3-10 3 10 10 3-10 3-3 10-3-10-10-3Z" fill="#ffe443" />
+        <path d="m438 202 3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" fill="#ff9a70" />
       </g>
     </svg>
   </div>

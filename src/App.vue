@@ -37,7 +37,7 @@ async function logout() {
 <template>
   <RouterView v-if="route.name === 'login'" />
   <div v-else-if="!marketplace.user" class="session-loading" role="status"><RefreshCw :size="22" class="spin" /><span>正在连接拾惠</span></div>
-  <div v-else class="site-frame">
+  <div v-else class="site-frame" :data-page="route.name">
     <header class="site-header">
       <RouterLink class="brand-lockup" :to="home" aria-label="拾惠首页">
         <span class="brand-mark"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M10 26c3 2 7 2 11-1 4-4 5-10 2-12-3-2-7 0-8 4-1 4 1 8 5 10 3 2 8 1 12-3M9 32c8 2 17 2 25-2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg></span>
@@ -46,12 +46,12 @@ async function logout() {
       <nav class="main-navigation" aria-label="主导航"><RouterLink v-for="item in navigation" :key="item.path" :to="item.path" :class="{ active: route.path === item.path }">{{ item.label }}</RouterLink></nav>
       <div class="header-tools">
         <div class="role-identity"><span>{{ roleNames[marketplace.user.role] }}</span><strong>{{ marketplace.user.displayName }}</strong></div>
-        <button class="header-icon-button notification-trigger" type="button" aria-label="消息中心" title="消息中心" @click="notificationsOpen = true"><Bell :size="19" /><span v-if="unreadCount" class="notification-dot" /></button>
+        <button class="header-icon-button notification-trigger" type="button" aria-label="消息中心" title="消息中心" :aria-expanded="notificationsOpen" @click="notificationsOpen = true"><Bell :size="19" /><span v-if="unreadCount" class="notification-dot" /></button>
         <button v-if="customer" class="header-icon-button header-cart" type="button" aria-label="打开好食袋" @click="marketplace.cartOpen = true"><ShoppingBag :size="19" /><span v-if="cartCount" class="cart-badge">{{ cartCount }}</span></button>
         <button class="header-icon-button" type="button" aria-label="退出登录" :title="`${marketplace.user.displayName} · 退出登录`" :disabled="marketplace.busy" @click="logout"><LogOut :size="19" /></button>
         <button class="menu-toggle" :aria-expanded="menuOpen" :aria-label="menuOpen ? '关闭导航' : '打开导航'" type="button" @click="menuOpen = !menuOpen"><X v-if="menuOpen" :size="20" /><Menu v-else :size="20" /></button>
       </div>
-      <Transition name="menu"><nav v-if="menuOpen" class="mobile-menu" aria-label="移动端导航"><RouterLink v-for="item in navigation" :key="item.path" :to="item.path">{{ item.label }}</RouterLink></nav></Transition>
+      <Transition name="menu"><nav v-if="menuOpen" class="mobile-menu" aria-label="移动端导航"><RouterLink v-for="item in navigation" :key="item.path" :to="item.path" :class="{ active: route.path === item.path }">{{ item.label }}</RouterLink></nav></Transition>
     </header>
     <div v-if="marketplace.error" class="service-banner" role="alert"><span>{{ marketplace.error }}</span><button class="text-action" type="button" @click="refreshState"><RefreshCw :size="15" />重新连接</button></div>
     <main id="main-content" class="main-content" :aria-label="pageTitle"><RouterView /></main>
