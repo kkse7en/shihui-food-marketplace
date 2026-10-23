@@ -76,7 +76,7 @@ export function refreshState(): Promise<void> {
           if (fresh.length) pushToast(fresh[0]!.title, 'info')
         }
         Object.assign(marketplace, state, { loaded: true, loading: false, error: '' })
-        if (!sameUser && oldUser) { marketplace.cart = []; orderRequest = null }
+        if (!sameUser && oldUser) { marketplace.cart = []; marketplace.cartOpen = false; marketplace.lastOrderId = null; marketplace.toasts = []; orderRequest = null }
         const nextUser = state.user?.id ?? null
         if (nextUser !== sessionUser) { sessionUser = nextUser; connect() }
       } catch (error) {
@@ -88,14 +88,15 @@ export function refreshState(): Promise<void> {
   return refreshPromise
 }
 
-export function initializeMarketplace() {
-  if (initialized) return
+export function initializeMarketplace(): Promise<void> {
+  if (initialized) return refreshPromise ?? Promise.resolve()
   initialized = true; marketplace.loading = true
   window.setInterval(() => { currentTime.value = Date.now() }, 1000)
-  void refreshState()
+  const ready = refreshState()
   window.setInterval(() => { if (!document.hidden) void refreshState() }, 15000)
   window.addEventListener('online', () => { void refreshState() })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshState() })
+  return ready
 }
 
 async function mutate<T>(path: string, method: string, body: unknown, message: string): Promise<T | null> {
@@ -107,25 +108,28 @@ async function mutate<T>(path: string, method: string, body: unknown, message: s
     if (message) pushToast(message)
     return result
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) marketplace.authOpen = true
+    if (error instanceof ApiError && error.status === 401) {
+      stream?.close(); stream = null; sessionUser = null
+      Object.assign(marketplace, { user: null, orders: [], favorites: [], notifications: [], application: null, applications: [], storeId: null, merchantStatus: 'none', cart: [], cartOpen: false, connected: false, authOpen: true })
+      orderRequest = null
+    }
     pushToast(error instanceof Error ? error.message : '操作失败，请重试', 'error')
     if (error instanceof ApiError && error.status === 409) await refreshState()
     return null
   } finally { marketplace.busy = false }
 }
 
-export async function signIn(username: string, password: string, displayName?: string) {
-  if (marketplace.busy) return false
+export async function signIn(username: string, password: string, role: Account['role'], displayName?: string) {
+  if (marketplace.busy) return { ok: false, message: '正在提交，请稍候' }
   marketplace.busy = true
   try {
-    await api('/auth/' + (displayName ? 'register' : 'login'), 'POST', { username, password, ...(displayName ? { displayName } : {}) })
+    await api('/auth/' + (displayName !== undefined ? 'register' : 'login'), 'POST', { username, password, role, ...(displayName !== undefined ? { displayName } : {}) })
     await resetCsrf()
     await refreshState()
-    if (marketplace.error) throw new Error('登录已完成，暂时无法加载账号数据，请重新连接')
+    if (marketplace.error || !marketplace.user) throw new Error('账号已验证，暂时无法加载数据，请重试')
     marketplace.authOpen = false
-    pushToast('已登录')
-    return true
-  } catch (error) { pushToast(error instanceof Error ? error.message : '登录失败', 'error'); return false }
+    return { ok: true, message: '' }
+  } catch (error) { return { ok: false, message: error instanceof Error ? error.message : '登录失败，请重试' } }
   finally { marketplace.busy = false }
 }
 export async function signOut() {

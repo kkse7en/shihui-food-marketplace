@@ -11,12 +11,12 @@ const variant = computed(() => {
   return hash % 3
 })
 const backgrounds: Record<string, string[]> = {
-  bakery: ['#f0e3cc', '#e3eadf', '#f0dfd7'],
-  fruit: ['#f4e8c7', '#e7eddd', '#f5ded0'],
-  vegetable: ['#e6ecd9', '#eee5d4', '#e0e9e1'],
-  dessert: ['#eee0e7', '#ede5d2', '#e2e9e6'],
-  deli: ['#e5eadc', '#f0e2cb', '#e8e1d7'],
-  drink: ['#e8dfd4', '#ece6cc', '#dde9e7'],
+  bakery: ['#ffdf8a', '#c5ec99', '#ffc5a0'],
+  fruit: ['#ffe98e', '#c7ef9e', '#ffcaa8'],
+  vegetable: ['#c4ed8e', '#ffe49a', '#b7eacc'],
+  dessert: ['#fac2e3', '#ffe3a5', '#c2ebd5'],
+  deli: ['#c0e99d', '#ffd08e', '#f8d8ad'],
+  drink: ['#ffd7b2', '#ffe986', '#9ce5d7'],
 }
 const background = computed(() => (backgrounds[props.offer.categoryId] ?? ['#e7eadc', '#efe4d5', '#e2e9e8'])[variant.value])
 </script>

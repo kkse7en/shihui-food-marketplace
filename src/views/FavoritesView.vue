@@ -42,7 +42,7 @@ function addFromDetails(value: number) {
 <template>
   <div class="page-shell favorites-page">
     <header class="favorites-masthead">
-      <div class="favorites-heading"><span class="favorites-emblem"><Heart :size="28" :stroke-width="1.6" /></span><div><h1>我的收藏<span v-if="marketplace.user" class="favorites-total">{{ marketplace.favorites.length }}</span></h1><p>喜欢的好食，下次不必再找。</p></div></div>
+      <div class="favorites-heading"><span class="favorites-emblem"><Heart :size="28" :stroke-width="1.6" /></span><div><h1><span class="marker-word marker-blush">我的收藏</span><span v-if="marketplace.user" class="favorites-total">{{ marketplace.favorites.length }}</span></h1><p>喜欢的好食，下次不必再找。</p></div></div>
       <RouterLink to="/" class="button button-paper">去逛逛 <ArrowRight :size="16" /></RouterLink>
     </header>
 

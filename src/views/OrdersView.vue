@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowRight, Check, Clock3, MapPin, ShoppingBag, X } from 'lucide-vue-next'
+import { ArrowRight, Check, Clock3, MapPin, ShoppingBag, X, Copy, Navigation, Phone } from 'lucide-vue-next'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
 import AccessGate from '../components/AccessGate.vue'
-import { marketplace, customerOrders, updateOrderStatus } from '../store/marketplace'
+import { marketplace, customerOrders, updateOrderStatus, pushToast } from '../store/marketplace'
 import type { OrderStatus, PickupOrder } from '../types'
 
 type OrderFilter = 'all' | 'waiting' | 'pickup' | 'finished' | 'other'
@@ -39,6 +39,13 @@ function orderTotal(order: PickupOrder) {
   return order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
 }
 
+async function copyAddress(address: string) {
+  try { await navigator.clipboard.writeText(address); pushToast('门店地址已复制') }
+  catch { pushToast('暂时无法复制，可长按门店地址手动复制', 'info') }
+}
+function mapLink(order: PickupOrder) {
+  return `https://uri.amap.com/search?keyword=${encodeURIComponent(order.storeName + ' ' + order.address)}&callnative=0`
+}
 function cancelOrder(order: PickupOrder) {
   updateOrderStatus(order.id, 'cancelled')
 }
@@ -49,8 +56,7 @@ function cancelOrder(order: PickupOrder) {
   <div v-else class="page-shell orders-page">
     <section class="page-masthead">
       <div>
-        <span class="eyebrow"><span class="eyebrow-mark"><ShoppingBag :size="15" /></span> YOUR PICKUPS</span>
-        <h1>我的订单<span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
+        <h1><span class="marker-word marker-teal">我的订单</span><span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
         <p>预订记录、取货时间和取货码都在这里。</p>
       </div>
       <RouterLink class="button button-primary" to="/"><span>继续逛好食</span><ArrowRight :size="16" /></RouterLink>
@@ -58,8 +64,8 @@ function cancelOrder(order: PickupOrder) {
 
     <div class="order-summary-strip">
       <div class="summary-icon"><Clock3 :size="20" /></div>
-      <div><strong>{{ openOrders }} 笔订单还在进行中</strong><span>商家确认后，你会在这里看到最新状态。</span></div>
-      <span class="summary-decoration">今天 · 好好吃饭</span>
+      <div><strong>{{ openOrders }} 笔订单还在进行中</strong></div>
+
     </div>
 
     <div class="order-filter-row" role="tablist" aria-label="订单状态筛选">
@@ -84,6 +90,7 @@ function cancelOrder(order: PickupOrder) {
             <div class="pickup-panel-title"><MapPin :size="15" /><span>到店自提</span></div>
             <small>{{ order.pickupDate }}</small><strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
             <p>{{ order.address }}</p>
+            <div class="pickup-contact-actions"><button type="button" @click="copyAddress(order.address)"><Copy :size="13" />复制地址</button><a :href="mapLink(order)" target="_blank" rel="noopener noreferrer" :aria-label="`在地图中查找${order.storeName}`"><Navigation :size="13" />地图找店</a><a v-if="order.storePhone" :href="`tel:${order.storePhone.replace(/[^+0-9]/g, '')}`"><Phone :size="13" />联系门店</a></div>
             <div v-if="order.status === 'ready'" class="pickup-code-block">
               <small>向店员出示取货码</small>
               <div class="pickup-digits" :aria-label="`取货码 ${order.code.split('').join(' ')}`"><span v-for="(digit, index) in order.code.split('')" :key="`${order.id}-${index}`">{{ digit }}</span></div>
@@ -100,7 +107,7 @@ function cancelOrder(order: PickupOrder) {
 
     <section v-else class="empty-state order-empty">
       <div class="empty-art"><div class="empty-bag"><ShoppingBag :size="34" /></div><span class="empty-star">✳</span></div>
-      <span class="eyebrow">NOTHING HERE YET</span>
+
       <h2>{{ customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
       <p>{{ customerOrders.length ? '换个状态看看其他订单。' : '遇见喜欢的余量好食，就把它放进好食袋。' }}</p>
       <RouterLink class="button button-primary" to="/"><span>去发现今日好食</span><ArrowRight :size="16" /></RouterLink>

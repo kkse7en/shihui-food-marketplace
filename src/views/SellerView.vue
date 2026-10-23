@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ArrowRight, Check, ChevronDown, CircleAlert, Clock3, PackageCheck, Plus, Store, Trash2 } from 'lucide-vue-next'
+import { ArrowRight, Check, ChevronDown, CircleAlert, Clock3, PackageCheck, Plus, Trash2 } from 'lucide-vue-next'
 import { marketplace, createOffer, deleteOffer, isOfferCurrent, pushToast, submitApplication, updateOffer, updateOrderStatus, verifyPickupCode } from '../store/marketplace'
 import AccessGate from '../components/AccessGate.vue'
 import type { CategoryId, FoodOffer, PickupOrder } from '../types'
@@ -94,21 +94,20 @@ function rejectOrder(order: PickupOrder) {
   <div v-else class="page-shell seller-page">
     <section class="page-masthead seller-masthead">
       <div>
-        <span class="eyebrow"><span class="eyebrow-mark"><Store :size="15" /></span> LOCAL SHOP DESK</span>
-        <h1>小店工作台<span class="masthead-dot">.</span></h1>
+        <h1><span class="marker-word marker-mint">小店工作台</span><span class="masthead-dot">.</span></h1>
         <p>{{ shopName ? `${shopName} · 今日余量与到店订单` : '申请入驻后，就能发布今天的余量。' }}</p>
       </div>
-      <RouterLink class="quiet-link" to="/admin">平台管理 <ArrowRight :size="14" /></RouterLink>
+
     </section>
 
     <div class="merchant-metrics">
-      <div><span>待处理订单</span><strong>{{ pendingCount.toString().padStart(2, '0') }}</strong><small>等你确认</small></div>
-      <div><span>在售余量</span><strong>{{ liveCount.toString().padStart(2, '0') }}</strong><small>正在被附近看见</small></div>
+      <div><span>待处理订单</span><strong>{{ pendingCount.toString().padStart(2, '0') }}</strong></div>
+      <div><span>在售余量</span><strong>{{ liveCount.toString().padStart(2, '0') }}</strong></div>
       <div><span>入驻状态</span><strong class="metric-status">{{ marketplace.merchantStatus === 'approved' ? '已通过' : marketplace.merchantStatus === 'pending' ? '审核中' : marketplace.merchantStatus === 'revision' ? '待补充' : '未申请' }}</strong><small>{{ marketplace.merchantStatus === 'approved' ? '可以发布余量' : marketplace.merchantStatus === 'pending' ? '等待平台审核' : marketplace.merchantStatus === 'revision' ? '请补充申请资料' : '等待提交申请' }}</small></div>
     </div>
 
     <section v-if="marketplace.merchantStatus !== 'approved'" class="application-section">
-      <header class="section-heading compact-heading"><div><span class="section-kicker">SHOP APPLICATION</span><h2>{{ marketplace.merchantStatus === 'pending' ? '申请正在审核' : marketplace.merchantStatus === 'revision' ? '补充入驻资料' : '让附近的人遇见你的小店' }}</h2></div><button v-if="marketplace.merchantStatus === 'none' || marketplace.merchantStatus === 'revision'" class="text-action" type="button" @click="applicationOpen = !applicationOpen">{{ applicationOpen ? '收起' : '填写申请' }} <ChevronDown :size="15" /></button></header>
+      <header class="section-heading compact-heading"><div><h2>{{ marketplace.merchantStatus === 'pending' ? '申请正在审核' : marketplace.merchantStatus === 'revision' ? '补充入驻资料' : '让附近的人遇见你的小店' }}</h2></div><button v-if="marketplace.merchantStatus === 'none' || marketplace.merchantStatus === 'revision'" class="text-action" type="button" @click="applicationOpen = !applicationOpen">{{ applicationOpen ? '收起' : '填写申请' }} <ChevronDown :size="15" /></button></header>
       <div v-if="marketplace.merchantStatus === 'pending'" class="review-state"><span class="review-state-icon"><Clock3 :size="22" /></span><div><strong>{{ marketplace.application?.shopName }} · 等待平台审核</strong><p>提交于 {{ marketplace.application?.submittedAt }}。审核结果会显示在这里。</p></div><span class="status-label status-pending"><i />审核中</span></div>
       <div v-else-if="marketplace.merchantStatus === 'revision'" class="revision-note"><CircleAlert :size="17" /><span>平台反馈：{{ marketplace.application?.note || '请补充经营信息后重新提交。' }}</span></div>
       <form v-if="applicationOpen && marketplace.merchantStatus !== 'pending'" class="application-form form-grid" @submit.prevent="sendApplication">
@@ -124,7 +123,7 @@ function rejectOrder(order: PickupOrder) {
 
     <template v-if="marketplace.merchantStatus === 'approved'">
       <section class="seller-work-section">
-        <header class="section-heading seller-section-heading"><div><span class="section-kicker">TODAY'S SURPLUS</span><h2>今日余量 <span class="catalog-count">{{ storeOffers.length.toString().padStart(2, '0') }}</span></h2></div><button class="button button-ink" type="button" @click="publishingOpen = !publishingOpen"><Plus :size="17" /> 发布余量</button></header>
+        <header class="section-heading seller-section-heading"><div><h2>今日余量 <span class="catalog-count">{{ storeOffers.length.toString().padStart(2, '0') }}</span></h2></div><button class="button button-ink" type="button" @click="publishingOpen = !publishingOpen"><Plus :size="17" /> 发布余量</button></header>
         <form v-if="publishingOpen" class="publish-form form-grid" @submit.prevent="publishOffer">
           <label class="field-label">商品名称<input v-model.trim="newOffer.name" required maxlength="60" placeholder="例如：今晚的烘焙组合" /></label>
           <label class="field-label">商品分类<span class="select-with-icon"><select v-model="newOffer.categoryId" aria-label="商品分类"><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><ChevronDown :size="15" /></span></label>
@@ -161,24 +160,24 @@ function rejectOrder(order: PickupOrder) {
               <label class="field-label field-wide">说明<textarea v-model.trim="editDraft.description" rows="2" maxlength="180" /></label>
               <div class="form-actions field-wide"><button class="text-action" type="button" @click="editingId = null">取消</button><button class="button button-primary" type="submit" :disabled="marketplace.busy"><Check :size="16" /> 保存修改</button></div>
             </form>
-            <div class="seller-offer-quick-actions"><button v-if="offer.status === 'active'" type="button" @click="updateOffer(offer.id, { status: 'hidden' })">暂时下架</button><button v-else type="button" @click="updateOffer(offer.id, { status: 'active' })">重新上架</button><span :title="`商品编号 ${offer.id}`">编号 {{ offer.id.slice(0, 8).toUpperCase() }}</span></div>
+            <div class="seller-offer-quick-actions"><button v-if="offer.status === 'active'" type="button" @click="updateOffer(offer.id, { status: 'hidden' })">暂时下架</button><button v-else type="button" @click="updateOffer(offer.id, { status: 'active' })">重新上架</button></div>
           </article>
         </div>
         <div v-else class="seller-empty-inline"><PackageCheck :size="22" /><span>还没有发布余量</span><button type="button" @click="publishingOpen = true">发布第一份</button></div>
       </section>
 
       <section class="seller-work-section seller-orders-section">
-        <header class="section-heading seller-section-heading"><div><span class="section-kicker">PICKUP DESK</span><h2>到店订单 <span class="catalog-count">{{ storeOrders.length.toString().padStart(2, '0') }}</span></h2></div><div class="segmented-control"><button :class="{ active: orderScope === 'action' }" type="button" @click="orderScope = 'action'">待处理</button><button :class="{ active: orderScope === 'all' }" type="button" @click="orderScope = 'all'">全部订单</button></div></header>
+        <header class="section-heading seller-section-heading"><div><h2>到店订单 <span class="catalog-count">{{ storeOrders.length.toString().padStart(2, '0') }}</span></h2></div><div class="segmented-control"><button :class="{ active: orderScope === 'action' }" type="button" @click="orderScope = 'action'">待处理</button><button :class="{ active: orderScope === 'all' }" type="button" @click="orderScope = 'all'">全部订单</button></div></header>
         <div v-if="visibleOrders.length" class="merchant-order-list">
           <article v-for="order in visibleOrders" :key="order.id" class="merchant-order-card">
             <header><div><span class="order-number">{{ order.id }}</span><small>{{ order.createdAt.replace('T', ' ').slice(0, 16) }}</small></div><span class="status-label" :class="`status-${order.status}`"><i />{{ order.status === 'pending' ? '待确认' : order.status === 'ready' ? '待取货' : order.status === 'completed' ? '已完成' : order.status === 'rejected' ? '已婉拒' : order.status === 'cancelled' ? '已取消' : '已逾期' }}</span></header>
             <div class="merchant-order-lines"><div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`"><strong>{{ line.name }}</strong><span>×{{ line.quantity }} · ¥{{ (line.price * line.quantity).toFixed(2) }}</span></div></div>
-            <footer v-if="order.status === 'pending'" class="merchant-order-actions"><span><strong>¥{{ order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0).toFixed(2) }}</strong> · 顾客到店付款</span><div><button class="text-action danger-action" type="button" @click="rejectOrder(order)">婉拒</button><button class="button button-primary" :disabled="marketplace.busy" type="button" @click="updateOrderStatus(order.id, 'ready')"><Check :size="15" /> 确认并备货</button></div></footer>
+            <footer v-if="order.status === 'pending'" class="merchant-order-actions"><span><strong>¥{{ order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0).toFixed(2) }}</strong> · 顾客到店付款</span><div><button class="text-action danger-action" type="button" @click="rejectOrder(order)">婉拒</button><button class="button button-primary" :disabled="marketplace.busy" type="button" @click="updateOrderStatus(order.id, 'ready')"><Check :size="15" /> 接单并发送取货码</button></div></footer>
             <footer v-else-if="order.status === 'ready'" class="merchant-verify-row"><label>顾客取货码<input v-model="codeEntries[order.id]" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" :aria-label="`${order.id}顾客取货码`" /></label><button class="button button-primary" :disabled="marketplace.busy" type="button" @click="verifyPickupCode(order.id, codeEntries[order.id] ?? '')"><Check :size="15" /> 核销取货</button><button v-if="isPastPickup(order)" class="text-action danger-action" type="button" @click="updateOrderStatus(order.id, 'expired')">标记逾期</button></footer>
             <footer v-else class="merchant-order-closed"><span>{{ order.address }} · {{ order.pickupStart }}—{{ order.pickupEnd }}</span><span>{{ order.status === 'completed' ? '核销完成' : '订单已结束' }}</span></footer>
           </article>
         </div>
-        <div v-else class="seller-empty-inline"><Clock3 :size="21" /><span>{{ orderScope === 'action' ? '暂时没有待处理订单' : '还没有顾客下单' }}</span><RouterLink to="/">去用户端看看 <ArrowRight :size="14" /></RouterLink></div>
+        <div v-else class="seller-empty-inline"><Clock3 :size="21" /><span>{{ orderScope === 'action' ? '暂时没有待处理订单' : '还没有顾客下单' }}</span><span class="connection-state" :class="{ online: marketplace.connected }"><i />{{ marketplace.connected ? '订单实时同步中' : '正在重新连接' }}</span></div>
       </section>
     </template>
 
