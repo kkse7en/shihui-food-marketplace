@@ -1,29 +1,35 @@
 <template>
   <div class="hero-illustration" aria-hidden="true">
-    <svg class="market-sketch" viewBox="0 0 520 340" fill="none">
-      <path d="M114 267c56 16 222 20 297-2" stroke="#193500" stroke-width="3" stroke-linecap="round" />
-      <path d="m162 140-14 128c36 12 183 14 225-1l-21-127-190 0Z" fill="#fffaf4" stroke="#193500" stroke-width="3" stroke-linejoin="round" />
-      <path d="m167 146 30-47c17-22 67-26 87 2l31 43" stroke="#193500" stroke-width="3" stroke-linecap="round" />
-      <path d="m315 146 20-36c15-23 52-25 68-1l19 38" stroke="#193500" stroke-width="3" stroke-linecap="round" />
-      <path d="m183 159-9 90c44 10 152 11 187-1l-15-91" fill="#a8e5e5" stroke="#193500" stroke-width="2.5" stroke-linejoin="round" />
-      <path d="M215 157c-2-30 8-57 31-75 1 25-1 49-17 74" fill="#bfe9ac" stroke="#193500" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M243 157c6-28 25-49 52-56-5 26-19 46-44 61" fill="#d4efbb" stroke="#193500" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M254 159c7-32 2-58-17-81-12 24-11 53 3 81" fill="#c9e7a6" stroke="#193500" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="m257 157 1-60" stroke="#193500" stroke-width="2" stroke-linecap="round" />
-      <path d="M309 147c-7-23-2-47 16-66 14 19 15 43 2 67-4 8-13 9-18-1Z" fill="#f6a486" stroke="#193500" stroke-width="3" />
-      <path d="M318 93c2-8 8-13 16-13m-14 31c4-4 8-6 14-7" stroke="#fff4d0" stroke-width="3" stroke-linecap="round" />
-      <path d="M354 182c15-26 45-37 70-30 2 23-14 43-38 46-18 2-29-5-32-16Z" fill="#ffd05e" stroke="#193500" stroke-width="3" />
-      <path d="M377 176c9-6 16-13 19-21" stroke="#fff4d0" stroke-width="3" stroke-linecap="round" />
-      <path d="M132 135c17-10 34-13 52-11m198 149c19-3 36-10 50-21" stroke="#193500" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 10" />
-      <path d="m113 177 16-9m-9 27 12-6m326-45 12 11m-7-30 13 7" stroke="#193500" stroke-width="2.4" stroke-linecap="round" />
-      <path d="M82 74h114" stroke="#193500" stroke-width="2" stroke-linecap="round" />
-      <path d="M85 65c21-3 40-3 61 0" stroke="#ef987a" stroke-width="4" stroke-linecap="round" />
-      <path d="M404 84c19 4 33 3 49-2" stroke="#193500" stroke-width="2" stroke-linecap="round" />
+    <svg class="market-sketch" viewBox="0 0 520 360" fill="none">
+      <circle cx="275" cy="174" r="137" fill="#e5ebd9" />
+      <circle cx="395" cy="85" r="19" fill="#f2d776" />
+      <ellipse cx="272" cy="323" rx="135" ry="10" fill="#dce2cf" />
+      <g class="grocery-bag" stroke="#304624" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M218 177v-47c0-27 18-43 45-43s45 16 45 43v47" stroke="#81926a" stroke-width="9" />
+        <path d="m177 164 177-1 23 143H158l19-142Z" fill="#d4be91" />
+        <g transform="rotate(-19 218 146)">
+          <path d="M199 191V80c0-19 36-21 38 0l2 111" fill="#eac078" />
+          <path d="m211 88 14 10m-14 12 14 10m-14 12 14 10m-14 12 14 10" stroke="#a4763e" stroke-width="4" />
+        </g>
+        <g class="grocery-leaves">
+          <path d="M272 189c-32-29-43-65-25-87 27 9 37 46 25 87Z" fill="#9fbc78" />
+          <path d="M273 186c-14-47-2-91 25-105 16 29 9 70-25 105Z" fill="#bed29a" />
+          <path d="M277 188c7-35 30-58 57-56-1 27-24 51-57 56Z" fill="#789b60" />
+          <path d="m274 187 20-88m-20 88-26-70m26 70 47-45" stroke-width="2" />
+        </g>
+        <circle cx="332" cy="166" r="29" fill="#eaa26f" />
+        <path d="M332 138c-1-9 3-14 8-17m-6 13c7-13 18-15 26-11-4 12-15 16-26 11Z" fill="#8da36f" />
+        <path d="M316 159c-3 3-4 6-4 10" stroke="#fff0d5" stroke-width="4" />
+        <path d="M170 177c65 12 133 12 193-1l17 132c-63 16-154 16-222 0l12-131Z" fill="#ede0bd" />
+        <path d="m170 177 13 118-25 13m205-132-10 119 27 13m-197-13c57 13 112 13 170 0" stroke="#b8a47d" stroke-width="2" />
+        <path d="M215 198v-19c0-27 18-44 47-44s47 17 47 44v19" stroke="#f9f3e0" stroke-width="9" />
+        <path d="M215 198v-19c0-27 18-44 47-44s47 17 47 44v19" stroke-width="2" />
+        <circle cx="215" cy="199" r="4" fill="#b3a17a" stroke="none" />
+        <circle cx="309" cy="199" r="4" fill="#b3a17a" stroke="none" />
+        <rect x="228" y="227" width="73" height="54" rx="6" fill="#405a32" stroke="none" transform="rotate(-4 264 254)" />
+        <path d="M254 266c-5-15 1-28 21-29 3 17-5 29-21 29Zm0 0 14-20" stroke="#e5efcf" stroke-width="2.5" />
+      </g>
     </svg>
-    <div class="hand-note hand-note-left"><span>今天刚好</span><small>遇见好味道</small></div>
-    <div class="hand-note hand-note-right"><span>−40%</span><small>把新鲜带回家</small></div>
-    <svg class="doodle-arrow" viewBox="0 0 94 38" fill="none" aria-hidden="true">
-      <path d="M3 28C31 12 54 12 82 22m0 0-14-13m14 13-18 6" stroke="#193500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
+    <span class="grocery-caption">今天，刚刚好。</span>
   </div>
 </template>
