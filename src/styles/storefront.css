@@ -244,7 +244,7 @@ body { background-image: none; }
 .main-navigation a:hover:not(.active) { background: #e6f8d4; }
 .header-icon-button { border-radius: 9px; }
 .header-cart { background: var(--yellow); }
-.hero-section { min-height: 400px; margin-top: 40px; padding: 36px 12px; border-radius: 16px; background: transparent; }
+.hero-section { min-height: 400px; margin-top: 32px; padding: 36px 48px; gap: 24px; border-radius: 24px; background: var(--mint); }
 .hero-copy h1 { margin-bottom: 28px; font-size: clamp(38px, 3.8vw, 54px); line-height: 1.3; font-weight: 850; letter-spacing: -.035em; }
 .hero-lede { color: var(--ink-soft); font-size: 17px; line-height: 1.8; }
 .hero-illustration { height: 312px; }
@@ -302,12 +302,15 @@ body { background-image: none; }
 .offer-card > .favorite-toggle { background: #fffef9f2; color: #526341; backdrop-filter: none; }
 .offer-card > .favorite-toggle.is-favorite { background: #ffe1ec; color: #a23861; }
 .favorites-page { padding-top: 32px; }
-.favorites-masthead { min-height: 144px; padding: 24px 0 28px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
+.favorites-masthead { min-height: 168px; padding: 32px 36px; border: 0; border-radius: 24px; background: var(--blush); }
 .favorites-heading h1 { font-size: 36px; font-weight: 800; letter-spacing: -.035em; }
 .favorites-heading p { margin-top: 14px; color: var(--ink-soft); }
-.favorites-emblem { width: 68px; height: 68px; border: 0; color: #842650; background: var(--blush); }
+.favorites-emblem { width: 68px; height: 68px; border: 0; color: #842650; background: var(--surface); }
 .favorites-total { background: var(--yellow); font-family: var(--font-display); font-weight: 700; }
-.favorites-masthead > .button { border-color: var(--line); background: var(--surface); }
+.favorites-masthead > .button { min-height: 46px; padding: 0 18px; border: 1px solid transparent; background: var(--surface); }
+.favorites-masthead > .button:hover { border-color: #842650; background: var(--surface); }
+.favorites-masthead .marker-word, .orders-page .page-masthead .marker-word { --marker-color: var(--yellow); }
+.favorites-masthead .favorites-total { background: var(--surface); }
 .favorites-tabs button.active { color: #57254e; background: var(--blush); font-weight: 700; }
 .saved-offer-card { border-radius: 14px; }
 .saved-offer-card .offer-photo { aspect-ratio: auto; }
@@ -317,6 +320,9 @@ body { background-image: none; }
 .saved-offer-card .add-offer:hover { color: var(--paper); background: var(--ink); }
 .page-shell { padding-top: 32px; }
 .page-masthead { min-height: 138px; margin-bottom: 28px; padding: 20px 0 28px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.orders-page .page-masthead { min-height: 168px; padding: 32px 36px; align-items: center; border: 0; border-radius: 24px; background: var(--teal); }
+.orders-page .page-masthead h1 { margin-bottom: 12px; }
+.orders-page .page-masthead .masthead-count { background: var(--surface); }
 .page-masthead h1 { margin: 0 0 16px; font-size: 36px; line-height: 1.4; font-weight: 800; letter-spacing: -.035em; }
 .page-masthead p { color: #4d6354; font-size: 16px; }
 .seller-masthead { background: transparent; }
@@ -428,7 +434,7 @@ body { background-image: none; }
 @media (max-width: 1050px) {
   .site-header { width: calc(100% - 40px); padding: 10px 14px; gap: 12px; }
   .main-navigation a { padding: 0 12px; }
-  .hero-section { padding: 28px 0; }
+  .hero-section { padding: 32px 28px; gap: 16px; }
   .hero-copy h1 { font-size: 43px; }
   .hero-illustration { height: 284px; }
   .category-row { gap: 10px; }
@@ -444,11 +450,11 @@ body { background-image: none; }
   .header-tools { gap: 1px; }
   .header-tools .header-icon-button, .menu-toggle { min-width: 44px; min-height: 44px; }
   .mobile-menu { right: -1px; left: -1px; top: calc(100% + 8px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-  .hero-section { min-height: 0; margin-top: 24px; padding: 24px 4px 8px; border-radius: 14px; }
+  .hero-section { min-height: 0; margin-top: 24px; padding: 28px 24px 16px; gap: 8px; border-radius: 20px; }
   .hero-copy h1 { font-size: clamp(31px, 8vw, 43px); margin-bottom: 18px; line-height: 1.35; }
   .hero-lede { font-size: 16px; margin-bottom: 20px; }
   .hero-actions .button { min-height: 46px; padding: 0 14px; font-size: 15px; }
-  .hero-illustration { height: 200px; }
+  .hero-illustration { height: 200px; min-height: 0; margin: 0; }
   .category-section { padding: 32px 0 24px; }
   .category-heading h2, .catalog-intro h2 { font-size: 24px; }
   .category-row { margin-top: 20px; gap: 10px; }
@@ -475,12 +481,14 @@ body { background-image: none; }
   .add-offer { min-width: 44px; width: 44px; height: 44px; }
   .offer-card > .favorite-toggle { width: 44px; height: 44px; }
   .favorites-page, .page-shell { padding-top: 24px; }
-  .favorites-masthead { padding: 20px 4px 24px; border-radius: 0; }
+  .favorites-masthead { min-height: 0; padding: 24px; gap: 20px; border-radius: 20px; }
   .favorites-heading h1 { font-size: 28px; }
   .favorites-heading p { font-size: 15px; }
   .favorites-emblem { width: 46px; height: 46px; }
   .favorites-heading { gap: 12px; }
   .favorites-masthead > .button { margin-left: 58px; }
+  .orders-page .page-masthead { min-height: 0; padding: 24px; gap: 20px; align-items: flex-start; border-radius: 20px; }
+  .orders-page .page-masthead > .button { min-height: 46px; }
   .saved-offer-card .offer-photo { aspect-ratio: auto; }
   .saved-offer-card .offer-title { min-height: 0; font-size: 17px; }
   .saved-offer-card .offer-copy { padding: 14px 12px; }
@@ -534,7 +542,8 @@ body { background-image: none; }
   .offer-photo { aspect-ratio: 1.65; }
   .offer-title { min-height: 0; font-size: 18px; }
   .price-line { flex-direction: row; align-items: baseline; gap: 12px; }
-  .hero-section { padding: 24px 4px 8px; }
+  .hero-section { padding: 24px 20px 12px; }
+  .hero-illustration { height: 180px; }
   .hero-copy h1 { font-size: 29px; }
   .hero-actions .button { padding: 0 11px; font-size: 14px; }
   .category-row { gap: 8px; }
@@ -546,7 +555,8 @@ body { background-image: none; }
   .favorites-heading h1 { font-size: 26px; }
   .favorites-heading { gap: 9px; }
   .favorites-emblem { width: 40px; height: 40px; }
-  .favorites-masthead { padding: 20px 4px 24px; }
+  .favorites-masthead { padding: 24px 20px; }
+  .orders-page .page-masthead { padding: 24px 20px; }
   .favorites-masthead > .button { margin-left: 49px; }
   .role-identity { display: none; }
 }
