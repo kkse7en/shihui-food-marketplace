@@ -57,6 +57,7 @@ class ManagementService {
 
   @Transactional
   public void apply(AuthService.Actor user, ApplicationInput input) {
+    if (!user.role().equals("MERCHANT")) throw new ApiException(403, "请使用商家账号提交入驻申请");
     db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
     db.one("SELECT id FROM categories WHERE id=?", input.categoryId());
     List<Map<String, Object>> old =
@@ -131,6 +132,7 @@ class ManagementService {
   }
 
   Map<String, Object> store(AuthService.Actor user) {
+    if (!user.role().equals("MERCHANT")) throw ApiException.missing();
     return db.one(
         "SELECT s.* FROM stores s JOIN merchant_applications a ON a.user_id=s.owner_id WHERE"
             + " s.owner_id=? AND a.status='approved'",
@@ -226,6 +228,7 @@ class ManagementService {
 
   @Transactional
   public void favorite(AuthService.Actor user, String id, boolean wanted) {
+    if (!user.role().equals("CUSTOMER")) throw new ApiException(403, "请使用顾客账号管理收藏");
     db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
     if (wanted) {
       db.one("SELECT id FROM offers WHERE id=? AND status='active' AND pickup_end>?", id, db.now());

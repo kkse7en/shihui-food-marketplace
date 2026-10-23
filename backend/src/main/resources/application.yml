@@ -30,3 +30,6 @@ app:
   zone: Asia/Shanghai
   seed-demo: ${SEED_DEMO:false}
   demo-password: ${DEMO_PASSWORD:}
+  admin-username: ${APP_ADMIN_USERNAME:}
+  admin-password: ${APP_ADMIN_PASSWORD:}
+  admin-name: ${APP_ADMIN_NAME:平台管理员}

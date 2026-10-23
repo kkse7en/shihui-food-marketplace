@@ -14,12 +14,13 @@ if (-not (Test-Path $credentialsPath)) {
     if (Test-Path $dataPath) { throw 'Existing local database has no credentials file. Restore .local/db-env.ps1 before continuing.' }
     $appPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
     $rootPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+    $demoPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(12))
     $settings = @"
 `$env:DB_URL = 'jdbc:mysql://127.0.0.1:3307/shihui?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai'
 `$env:DB_USERNAME = 'shihui'
 `$env:DB_PASSWORD = '$appPassword'
 `$env:SEED_DEMO = 'true'
-`$env:DEMO_PASSWORD = 'Shihui2026!'
+`$env:DEMO_PASSWORD = '$demoPassword'
 "@
     [IO.File]::WriteAllText($credentialsPath, $settings)
     [IO.File]::WriteAllText((Join-Path $localRoot 'mysql-root.txt'), $rootPassword)
