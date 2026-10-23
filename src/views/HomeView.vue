@@ -79,7 +79,7 @@ function resetFilters() {
         <p class="hero-lede">附近小店，当日余量。喜欢就预订，到店带回家。</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#offer-catalog"><span>逛今日好食</span><ArrowRight :size="17" /></a>
-          <RouterLink class="button button-paper" to="/seller">小店入驻 <span aria-hidden="true">↗</span></RouterLink>
+          <RouterLink class="button button-paper" to="/orders">我的预订 <span aria-hidden="true">↗</span></RouterLink>
         </div>
       </div>
       <HeroIllustration />

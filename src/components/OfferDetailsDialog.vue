@@ -36,7 +36,7 @@ const { dialog } = useDialog(computed(() => props.offer !== null), () => emit('c
               <div><Check :size="17" /><span><b>{{ offer.unit }}</b><small>每份规格</small></span></div>
             </div>
             <div class="detail-bottom">
-              <div class="detail-price"><strong>¥{{ offer.price.toFixed(2) }}</strong><del>¥{{ offer.originalPrice.toFixed(2) }}</del></div>
+              <div class="detail-price"><strong>¥{{ offer.price.toFixed(2) }}</strong><del class="sketch-strike">¥{{ offer.originalPrice.toFixed(2) }}</del></div>
               <div class="quantity-stepper" aria-label="选择数量">
                 <button aria-label="减少一份" :disabled="quantity <= 1" type="button" @click="emit('decrement')"><Minus :size="16" /></button>
                 <span>{{ quantity }}</span>

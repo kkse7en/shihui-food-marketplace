@@ -34,7 +34,7 @@ async function checkout() {
         <aside ref="dialog" tabindex="-1" class="cart-drawer" aria-label="今日好食袋" role="dialog" aria-modal="true">
           <header class="drawer-header">
             <button class="icon-button drawer-back" aria-label="返回购物页面" type="button" @click="marketplace.cartOpen = false"><ArrowLeft :size="20" /></button>
-            <div><span class="eyebrow">PICKED WITH CARE</span><h2>今日好食袋 <span>{{ lines.reduce((sum, line) => sum + line.quantity, 0) }}</span></h2></div>
+            <div><h2>今日好食袋 <span>{{ lines.reduce((sum, line) => sum + line.quantity, 0) }}</span></h2></div>
             <button class="icon-button" aria-label="关闭购物袋" type="button" @click="marketplace.cartOpen = false"><X :size="19" /></button>
           </header>
           <div class="drawer-rule" />

@@ -53,6 +53,7 @@ export interface PickupOrder {
   storeId: string
   pickupDate: string
   code: string
+  storePhone: string
   storeName: string
   address: string
   pickupStart: string

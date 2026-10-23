@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { ArrowRight, Check, CircleAlert, ClipboardCheck, FolderOpen, Plus, ShieldCheck, Store, Trash2, X } from 'lucide-vue-next'
+import { Check, CircleAlert, ClipboardCheck, FolderOpen, Plus, Store, Trash2, X } from 'lucide-vue-next'
 import { addCategory, deleteCategory, isOfferCurrent, marketplace, reviewApplication, updateCategory } from '../store/marketplace'
 import AccessGate from '../components/AccessGate.vue'
 import type { MerchantApplication, CategoryId, FoodCategory } from '../types'
@@ -55,26 +55,25 @@ function removeCategory(category: FoodCategory) {
   <div v-else class="page-shell admin-page">
     <section class="page-masthead admin-masthead">
       <div>
-        <span class="eyebrow"><span class="eyebrow-mark"><ShieldCheck :size="15" /></span> PLATFORM DESK</span>
-        <h1>平台管理<span class="masthead-dot">.</span></h1>
+        <h1><span class="marker-word marker-lilac">平台管理</span><span class="masthead-dot">.</span></h1>
         <p>商家申请、商品分类与订单概况。</p>
       </div>
-      <RouterLink class="quiet-link" to="/seller">商家工作台 <ArrowRight :size="14" /></RouterLink>
+
     </section>
 
     <div class="admin-metrics">
       <div><span>商家申请</span><strong>{{ marketplace.applications.length.toString().padStart(2, '0') }}</strong><small>{{ marketplace.applications.filter(a => a.status === 'pending').length }} 条待审核</small></div>
-      <div><span>待商家确认</span><strong>{{ waitingOrders.toString().padStart(2, '0') }}</strong><small>订单状态更新</small></div>
-      <div><span>当前在售商品</span><strong>{{ activeOffers.toString().padStart(2, '0') }}</strong><small>余量批次</small></div>
-      <div><span>商品分类</span><strong>{{ marketplace.categories.length.toString().padStart(2, '0') }}</strong><small>用户端同步展示</small></div>
+      <div><span>待商家确认</span><strong>{{ waitingOrders.toString().padStart(2, '0') }}</strong></div>
+      <div><span>当前在售商品</span><strong>{{ activeOffers.toString().padStart(2, '0') }}</strong></div>
+      <div><span>商品分类</span><strong>{{ marketplace.categories.length.toString().padStart(2, '0') }}</strong></div>
     </div>
 
     <section class="admin-section" aria-labelledby="applications-heading">
-      <header class="section-heading seller-section-heading"><div><span class="section-kicker">SHOP REVIEW</span><h2 id="applications-heading">入驻审核</h2></div><span class="admin-section-count"><Store :size="15" /> {{ marketplace.applications.length }} 条申请</span></header>
+      <header class="section-heading seller-section-heading"><div><h2 id="applications-heading">入驻审核</h2></div><span class="admin-section-count"><Store :size="15" /> {{ marketplace.applications.length }} 条申请</span></header>
       <article v-for="application in marketplace.applications" :key="application.id" class="application-review-card">
         <div class="review-card-main">
           <div class="review-shop-mark">{{ application.shopName.slice(0, 1) }}</div>
-          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ marketplace.categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>申请编号 {{ application.id }} · {{ application.submittedAt }} 提交</small></div>
+          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ marketplace.categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>{{ application.submittedAt }} 提交</small></div>
         </div>
         <p v-if="application.note" class="review-note"><CircleAlert :size="15" /> {{ application.note }}</p>
         <div v-if="application.status === 'pending'" class="review-actions">
@@ -83,11 +82,11 @@ function removeCategory(category: FoodCategory) {
         </div>
         <div v-else-if="application.status === 'approved'" class="review-approved"><Check :size="15" /> 已审核通过，商家工作台已开放。</div>
       </article>
-      <div v-if="!marketplace.applications.length" class="admin-empty-inline"><ClipboardCheck :size="21" /><span>暂时没有待审核的商家申请。</span><RouterLink to="/seller">前往商家端 <ArrowRight :size="13" /></RouterLink></div>
+      <div v-if="!marketplace.applications.length" class="admin-empty-inline"><ClipboardCheck :size="21" /><span>暂时没有待审核的商家申请。</span></div>
     </section>
 
     <section class="admin-section category-admin-section" aria-labelledby="categories-heading">
-      <header class="section-heading seller-section-heading"><div><span class="section-kicker">MARKET CATEGORIES</span><h2 id="categories-heading">商品分类管理</h2></div><button class="button button-ink" type="button" @click="showAddCategory = !showAddCategory"><Plus :size="16" /> 新增分类</button></header>
+      <header class="section-heading seller-section-heading"><div><h2 id="categories-heading">商品分类管理</h2></div><button class="button button-ink" type="button" @click="showAddCategory = !showAddCategory"><Plus :size="16" /> 新增分类</button></header>
       <form v-if="showAddCategory" class="category-create-form" @submit.prevent="addNewCategory">
         <label class="field-label">分类名称<input v-model.trim="newCategory.name" required maxlength="18" placeholder="例如：谷物主食" /></label>
         <label class="field-label">简短说明<input v-model.trim="newCategory.description" maxlength="30" placeholder="在列表中显示的一句话" /></label>
