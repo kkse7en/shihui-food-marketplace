@@ -1,102 +1,425 @@
-/* One continuous surface for the illustrated entry and form. */
-.auth-page { width: min(1200px, calc(100% - 72px)); min-height: 100svh; margin: auto; display: flex; flex-direction: column; }
-.auth-brand-row { min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.auth-brand-row .brand-mark { border-radius: 12px; }
-.auth-brand-row .brand-type strong { font-size: 25px; font-weight: 800; }
-.auth-brand-note { color: #69775b; font-size: 15px; font-weight: 500; }
-.auth-layout { flex: 1; display: grid; justify-items: center; align-content: center; padding: 28px 0 64px; }
-.auth-entry { width: min(100%, 536px); border: 1px solid #cdd9be; border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: 0 5px 0 #1a330008; }
-.auth-form-panel { position: relative; z-index: 2; padding: 24px 38px 36px; background: var(--surface); }
-.auth-form-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.auth-form-heading h1 { margin: 0; font-size: 32px; line-height: 1.5; letter-spacing: -.035em; font-weight: 800; }
-.auth-mode-switch { min-height: 44px; padding: 0; display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #435d30; font-size: 14px; font-weight: 600; white-space: nowrap; }
-.auth-mode-switch:hover { color: #a85c3d; }
-.auth-role-picker { margin: 24px 0 26px; padding: 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border: 0; border-radius: 9px; background: #f4f3ed; }
-.auth-role-picker label { position: relative; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; color: #6f7963; border: 1px solid transparent; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 550; transition: background .18s, color .18s, border-color .18s; }
-.auth-role-picker label.selected { color: var(--ink); border-color: #79a64d; background: var(--mint); box-shadow: none; font-weight: 750; }
-.auth-role-picker label.selected:has(input[value="MERCHANT"]) { background: #ffe674; border-color: #c9b45f; }
-.auth-role-picker label.selected:has(input[value="ADMIN"]) { background: var(--lilac); border-color: #b4a1d2; }
-.auth-role-picker label:has(input:focus-visible) { outline: 3px solid #b65c32; outline-offset: 3px; }
+/* ==========================================================================
+   拾惠 · 登录页（React 面板）
+   奶油纸底 + 墨结构 + 一片叶：左侧品牌陈述，右侧白卡表单。
+   三档身份共用同一抹绿，只靠文案与图标区分；主按钮全站统一为亮叶 + 墨字。
+   ========================================================================== */
+
+.auth-page {
+  /* 三档身份共用同一抹绿：焦点环、句号、纹样、按钮全是它。
+     角色差异只体现在文案与图标上，颜色不再分叉。 */
+  --role-accent: var(--leaf-deep);
+  --role-ink: var(--leaf-deep-ink);
+  --role-tint: var(--leaf-soft);
+  --role-glow: 44 90 23;
+  --role-index: 0;
+  position: relative;
+  min-height: 100svh;
+  padding: clamp(16px, 3vw, 40px);
+  display: grid;
+  place-items: center;
+  overflow: clip;
+}
+
+/* 环境：不要光球、不要渐变。纸面保持一整块干净的中性色，
+   角色差异只交给面板与按钮的墨色，这是"克制"最直接的体现。 */
+
+/* ---- 壳：左陈述 / 右表单 ---- */
+.auth-shell {
+  position: relative;
+  z-index: 1;
+  width: min(1120px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 452px);
+  align-items: center;
+  gap: clamp(28px, 5vw, 76px);
+  animation: auth-shell-in .8s var(--ease-out) both;
+}
+@keyframes auth-shell-in {
+  from { opacity: 0; transform: translateY(22px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---- 左：品牌陈述 ---- */
+.auth-story {
+  position: relative;
+  isolation: isolate;
+  min-height: 520px;
+  padding: clamp(8px, 2vw, 24px) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(28px, 4vw, 44px);
+  color: var(--ink);
+}
+/* 纸面是纯色：不放光晕、不放旋转纹样。留白本身就是版式。 */
+
+.auth-eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+}
+.auth-eyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--leaf);
+  box-shadow: 0 0 0 4px rgb(var(--role-glow) / .12);
+}
+.auth-story-copy h1 {
+  margin: 18px 0 0;
+  max-width: 15em;
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 1.3rem + 2.6vw, 3.3rem);
+  font-weight: var(--weight-bold);
+  line-height: 1.24;
+  letter-spacing: .01em;
+  text-wrap: balance;
+}
+.auth-period { color: var(--role-accent); }
+.auth-lede {
+  margin: 20px 0 0;
+  max-width: 26em;
+  color: var(--ink-3);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
+}
+
+.auth-proof {
+  margin: 0;
+  padding: 22px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(24px, 3vw, 44px);
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.auth-proof li { display: grid; gap: 4px; }
+.auth-proof strong {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-none);
+  letter-spacing: -.01em;
+}
+.auth-proof strong em {
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-style: normal;
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
+}
+.auth-proof span { color: var(--muted); font-size: var(--text-sm); }
+
+/* ---- 右：表单面板 ---- */
+.auth-panel {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(24px, 3vw, 38px) clamp(22px, 3vw, 40px) clamp(26px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3);
+}
+/* 面板不做内描边呼吸、不做指针光斑 —— 一块干净的白纸就够。 */
+
+.auth-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+.auth-brand-row .brand-mark { width: 38px; height: 38px; border-radius: 12px; }
+.auth-brand-row .brand-mark svg { width: 30px; height: 30px; }
+.auth-brand-row .brand-type strong { font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: .01em; }
+.auth-brand-row .brand-type small { color: var(--muted); font-size: var(--text-xs); }
+
+.auth-form-heading {
+  margin-top: clamp(22px, 3vw, 32px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-form-heading h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: .01em;
+}
+.auth-mode-switch {
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  transition: background-color var(--t-fast) var(--ease-soft), color var(--t-fast) var(--ease-soft), transform var(--t-fast) var(--ease-spring);
+}
+.auth-mode-switch:hover { color: var(--role-ink); background: var(--paper-2); }
+.auth-mode-switch:active { transform: scale(.96); }
+.auth-mode-switch svg { transition: transform var(--t-mid) var(--ease-spring); }
+.auth-mode-switch:hover svg { transform: translateX(3px); }
+
+/* ---- 身份选择器：平底奶油槽 + 白胶囊，与全站标签同一套外观 ---- */
+.auth-role-picker {
+  position: relative;
+  margin: 20px 0 22px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--paper-2);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.auth-role-lens {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 16px) / 3);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  /* 拖动中由 --role-pos 跟手（含两端阻尼），松手后交给 --role-index 弹簧落位 */
+  transform: translate3d(calc(var(--role-pos, var(--role-index)) * (100% + 4px)), 0, 0) scaleX(var(--role-scale, 1));
+  transition: transform .46s var(--ease-spring);
+  contain: layout style;
+}
+.auth-role-picker label {
+  position: relative;
+  z-index: 1;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  transition: color var(--t-mid) var(--ease-soft), transform var(--t-fast) var(--ease-spring);
+}
+.auth-role-picker label:hover { color: var(--ink); }
+.auth-role-picker label.selected { color: var(--role-ink); font-weight: var(--weight-bold); }
+.auth-role-picker label:active { transform: scale(.97); }
+/* 拖动中标签不跟着按压缩放：这一刻主角是透镜 */
+.auth-role-picker.is-dragging label { transform: none; }
+.auth-role-picker label:has(input:focus-visible) { outline: 2px solid var(--role-accent); outline-offset: 2px; }
 .auth-role-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.admin-entry-note { margin: -11px 0 21px; display: flex; align-items: center; gap: 7px; color: #69765a; font-size: 13px; }
-.entry-form fieldset { min-width: 0; margin: 0; padding: 0; display: grid; gap: 20px; border: 0; }
-.entry-form .field-label { display: grid; gap: 9px; margin: 0; color: var(--ink-soft); font-size: 15px; font-weight: 650; }
-.entry-form input { width: 100%; height: 54px; min-width: 0; padding: 0 15px; border: 1px solid #d6dccb; border-radius: 8px; color: var(--ink); background: #fffef9; font-size: 16px; font-weight: 450; box-shadow: none; transition: border-color .18s, background .18s, box-shadow .18s; }
-.entry-form input::placeholder { color: #76806a; font-size: 15px; }
-.entry-form input:focus { border-color: #5b7c42; background: #fffef9; outline: none; box-shadow: 0 0 0 3px #d5f5c2; }
+.auth-role-picker label svg { transition: transform var(--t-mid) var(--ease-spring); }
+.auth-role-picker label.selected svg { transform: scale(1.06); }
+
+.admin-entry-note {
+  margin: -8px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- 表单 ---- */
+.entry-form fieldset { min-width: 0; margin: 0; padding: 0; display: grid; gap: 16px; border: 0; }
+.entry-form .field-label {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .01em;
+}
+.entry-form input {
+  width: 100%;
+  height: 54px;
+  min-width: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: var(--text-base);
+  font-weight: var(--weight-body);
+  box-shadow: inset 0 1px 2px rgba(20, 20, 20, .03);
+  transition: border-color var(--t-fast) var(--ease-soft), background-color var(--t-fast) var(--ease-soft), box-shadow var(--t-mid) var(--ease-out);
+}
+.entry-form input::placeholder { color: var(--muted-2); font-size: var(--text-base); }
+.entry-form input:hover { border-color: color-mix(in oklab, var(--ink) 26%, transparent); }
+.entry-form input:focus {
+  border-color: var(--role-accent);
+  background: var(--surface-raised);
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(var(--role-glow) / .13);
+}
+.entry-form input:-webkit-autofill,
+.entry-form input:-webkit-autofill:hover,
+.entry-form input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  transition: background-color 9999s ease-out;
+}
 .password-field { position: relative; }
-.password-field input { padding-right: 52px; }
-.password-field button { position: absolute; top: 4px; right: 4px; width: 45px; height: 45px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 6px; color: #7b876d; background: transparent; }
-.password-field button:hover { background: #edf1e4; color: #3b522b; }
-.entry-form .auth-submit { width: 100%; min-height: 54px; margin-top: 5px; padding: 0 18px; justify-content: center; border-radius: 8px; font-size: 17px; font-weight: 700; }
-.auth-submit { position: relative; }
-.auth-submit > svg:last-child:not(.spin) { position: absolute; right: 18px; }
-.auth-error { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 11px 12px; border: 1px solid #e8cabb; border-radius: 8px; color: #944a30; background: #fbf0e9; font-size: 14px; line-height: 1.6; }
+.password-field input { padding-right: 54px; }
+.password-field button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  background: transparent;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.password-field button:hover { background: var(--paper-2); color: var(--ink); }
+
+.entry-form .auth-submit {
+  position: relative;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 4px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  /* 登录按钮与全站主按钮同款：亮叶实心面 + 墨字。三档角色一律同一抹绿。 */
+  color: var(--leaf-ink);
+  background: var(--leaf);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: .02em;
+  box-shadow: var(--shadow-1);
+  transition: background-color .3s var(--ease-soft), transform var(--t-fast) var(--ease-spring), box-shadow .3s var(--ease-out);
+}
+.entry-form .auth-submit:hover {
+  background: color-mix(in oklab, var(--leaf) 88%, var(--leaf-deep));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+.entry-form .auth-submit:active { transform: scale(.99); }
+.auth-submit-label { display: inline-flex; align-items: center; gap: 8px; }
+.auth-submit > svg:last-child { position: absolute; right: 20px; transition: transform var(--t-mid) var(--ease-spring); }
+.auth-submit:hover > svg:last-child { transform: translateX(4px); }
+.auth-submit svg[data-icon="loader"] { animation: auth-spin 1s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+
+.auth-error {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in oklab, var(--clay) 26%, transparent);
+  border-radius: var(--r-sm);
+  color: #8a4327;
+  background: color-mix(in oklab, var(--clay) 8%, var(--surface));
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
 .auth-error svg { flex-shrink: 0; margin-top: 2px; }
-.auth-error > button { margin-left: auto; border: 0; background: transparent; color: inherit; text-decoration: underline; white-space: nowrap; }
-.auth-form-panel > .auth-error { margin-bottom: 20px; }
-.entry-footnote { margin: 19px 0 0; color: #737f66; font-size: 13px; line-height: 1.7; }
-
-
-/* Character art and form share one paper surface. */
-.mascot-scene { position: relative; isolation: isolate; width: 100%; height: 236px; overflow: hidden; background: #d9f7b1; }
-.scene-halo { position: absolute; top: 44px; right: -24px; bottom: -60px; left: -24px; border-radius: 50% 50% 0 0; background: #b6ee79; }
-.mascot-lineup { position: absolute; inset: 0 0 -4px; display: flex; align-items: flex-end; justify-content: center; padding: 0 3%; }
-.food-character { --follow-x: 0px; --follow-y: 0px; --follow-r: 0deg; position: relative; flex: 0 0 35%; width: 35%; aspect-ratio: 1; margin: 0 -4.9% -46px; }
-.character-toast { z-index: 4; transform: rotate(-8deg); }
-.character-baguette { z-index: 1; transform: translateY(-29px) rotate(4deg); }
-.character-croissant { z-index: 3; transform: translateY(-35px) rotate(-9deg); }
-.character-bagel { z-index: 2; transform: translateY(-22px) rotate(7deg); }
-.character-motion { width: 100%; height: 100%; transform: translate3d(var(--follow-x), var(--follow-y), 0) rotate(var(--follow-r)); transform-origin: 50% 90%; will-change: transform; }
-.character-idle { position: relative; width: 100%; height: 100%; animation: bakery-breathe 6s ease-in-out infinite; animation-delay: var(--delay); }
-.character-response { position: relative; width: 100%; height: 100%; transform-origin: 50% 82%; }
-.mascot-interactive { width: 100%; height: 100%; }
-.food-mascot { width: 100% !important; height: 100% !important; border-radius: 30%; }
-.food-mascot:focus-visible { outline-offset: -16px; }
-/* Swap aligned frames atomically; crossfading transparent copies dims their outlines. */
-.food-mascot > span > span { transition: none; }
-.sprite-frame { position: absolute; inset: 0; background-size: 300% 300%; background-repeat: no-repeat; pointer-events: none; }
-.mascot-fixed { transition: none; }
-.mascot-accessible { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 30%; background: transparent; }
-.mascot-accessible:focus-visible { outline-offset: -16px; }
-.scene-counter { position: absolute; z-index: 8; bottom: -24px; left: -5%; right: -5%; height: 44px; border-radius: 48% 48% 0 0; background: var(--surface); pointer-events: none; }
-.is-private .character-idle, .is-reacting .character-idle { animation-play-state: paused; }
-@keyframes bakery-breathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-1.8px) scale(1.005,.996); } }
-.role-identity { display: inline-flex; align-items: center; gap: 8px; color: #627452; font-size: 13px; white-space: nowrap; }
-.role-identity span { padding: 5px 8px; border-radius: 6px; background: var(--mint); }
-.session-loading { min-height: 100svh; display: flex; align-items: center; justify-content: center; gap: 12px; color: #657452; }
-.pickup-contact-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-.pickup-contact-actions button, .pickup-contact-actions a { min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #cbd1bd; border-radius: 7px; background: transparent; font-size: 13px; }
-.pickup-contact-actions a:hover, .pickup-contact-actions button:hover { background: #e7edda; }
-.bottom-navigation > button { min-height: 55px; padding: 4px 8px; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; color: #778065; background: transparent; }
-.bottom-navigation > button small { font-size: 12px; }
-@media (max-width: 760px) {
-  .auth-page { width: min(488px, calc(100% - 36px)); }
-  .auth-brand-row { min-height: 80px; }
-  .auth-brand-note { font-size: 14px; }
-  .auth-layout { padding: 20px 0 38px; align-content: start; }
-  .auth-entry { border-radius: 16px; }
-  .auth-form-panel { padding: 16px 25px 28px; }
-  .auth-form-heading h1 { font-size: 29px; }
-  .mascot-scene { height: clamp(148px, 47vw, 211px); }
-  .food-character { margin-bottom: -29px; }
-  .character-baguette { transform: translateY(-19px) rotate(4deg); }
-  .character-croissant { transform: translateY(-23px) rotate(-9deg); }
-  .auth-role-picker label { gap: 5px; font-size: 14px; }
-  .role-identity > strong { display: none; }
+.auth-error > button {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
 }
-@media (max-width: 370px) {
-  .auth-page { width: calc(100% - 28px); }
-  .auth-form-panel { padding: 15px 20px 25px; }
-  .food-character { margin-bottom: -22px; }
-  .auth-form-heading h1 { font-size: 26px; }
-  .auth-mode-switch { font-size: 13px; gap: 2px; }
-  .auth-role-picker label { gap: 4px; font-size: 13px; }
-  .auth-role-picker label svg { width: 16px; }
-  .entry-form input::placeholder { font-size: 13px; }
+.auth-panel > .auth-error { margin-bottom: 16px; }
+
+.entry-footnote { margin: 16px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: var(--leading-relaxed); }
+.auth-inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--role-ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--role-accent) 40%, transparent);
+  transition: text-decoration-color var(--t-fast);
 }
+.auth-inline-link:hover { text-decoration-color: currentColor; }
+
+/* ---- 平板：陈述收窄，图形退场 ---- */
+@media (max-width: 1000px) {
+  .auth-page { padding: 20px 20px 32px; place-items: start center; }
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    max-width: 520px;
+    margin: auto 0;
+  }
+  .auth-story {
+    min-height: 0;
+    padding: 8px 4px 0;
+    gap: 0;
+  }
+  .auth-story-copy h1 { margin-top: 12px; font-size: clamp(1.7rem, 1.2rem + 2.4vw, 2.2rem); }
+  .auth-lede { margin-top: 12px; font-size: var(--text-base); }
+  .auth-proof { display: none; }
+}
+
+@media (max-width: 560px) {
+  .auth-page { padding: 14px 12px 24px; }
+  .auth-shell { gap: 18px; }
+  .auth-story-copy h1 { font-size: var(--text-2xl); }
+  .auth-lede { display: none; }
+  .auth-panel { padding: 20px 18px 24px; border-radius: var(--r-lg); }
+  .auth-brand-row .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
+  .auth-brand-row .brand-mark svg { width: 27px; height: 27px; }
+  .auth-brand-row .brand-type small { display: none; }
+  .auth-form-heading { margin-top: 18px; }
+  .auth-form-heading h2 { font-size: var(--text-2xl); }
+  .auth-role-picker { margin: 16px 0 18px; }
+  .auth-role-picker label { gap: 5px; min-height: 44px; font-size: var(--text-sm); }
+  .entry-form input { height: 52px; }
+  .entry-form .auth-submit { min-height: 52px; font-size: var(--text-base); }
+}
+
+@media (max-width: 360px) {
+  .auth-role-picker label { gap: 3px; font-size: var(--text-xs); }
+  .auth-role-picker label svg { width: 15px; height: 15px; }
+  .entry-form input::placeholder { font-size: var(--text-sm); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .character-idle { animation: none; }
-  .food-character *, .auth-role-picker label { transition: none !important; }
-  .character-motion { transform: none; }
+  .auth-shell { animation: none; }
+  .auth-role-picker label, .auth-role-lens, .entry-form input, .auth-submit { transition: none !important; }
 }

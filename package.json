@@ -7,26 +7,22 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc -b --pretty",
-    "mascots:draw": "node scripts/draw-food-mascots.mjs",
-    "mascots:build": "node scripts/build-food-mascots.mjs"
+    "typecheck": "vue-tsc -b --pretty"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.2.10",
+    "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/noto-sans-sc": "^5.3.1",
-    "@tailwindcss/vite": "^4.3.3",
+    "@fontsource-variable/noto-serif-sc": "^5.3.1",
+    "@iconify-icons/line-md": "^2.0.0",
+    "@iconify/react": "^6.0.4",
+    "@iconify/vue": "^5.0.5",
     "@vitejs/plugin-react": "^6.1.2",
-    "lucide-react": "^1.61.0",
-    "lucide-vue-next": "^1.0.0",
-    "page-mascot": "^0.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.3",
     "vue": "^3.5.44",
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

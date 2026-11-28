@@ -1,0 +1,47 @@
+/* ==========================================================================
+   图标 · Icon motion layer
+   --------------------------------------------------------------------------
+   line-md 图标的"自绘"由 SMIL 承担（挂载即播放、无需 JS）。
+   这一层只补两件事：
+   1. 方向类图标在指针进入时沿自身语义轻推一下；
+   2. 铃铛 / 加号这类动作图标给一点弹性反馈。
+   所有位移都用 --ease-out（强减速、无过冲），与全站手感同源。
+   ========================================================================== */
+
+.app-icon { flex: 0 0 auto; }
+
+/* ---- 方向语义 ---------------------------------------------------------- */
+
+[data-icon="arrowRight"],
+[data-icon="arrowLeft"],
+[data-icon="arrowUpRight"],
+[data-icon="chevronLeft"],
+[data-icon="chevronRight"] {
+  transition: transform var(--t-mid) var(--ease-out);
+}
+
+:is(button, a):hover > [data-icon="arrowRight"],
+:is(button, a):hover > [data-icon="chevronRight"] { transform: translateX(3px); }
+:is(button, a):hover > [data-icon="arrowLeft"],
+:is(button, a):hover > [data-icon="chevronLeft"] { transform: translateX(-3px); }
+:is(button, a):hover > [data-icon="arrowUpRight"] { transform: translate(2px, -2px); }
+
+/* ---- 动作语义 ---------------------------------------------------------- */
+
+[data-icon="bell"] { transform-origin: 50% 14%; }
+:is(button, a):hover > [data-icon="bell"] { animation: icon-swing 620ms var(--ease-out); }
+
+@keyframes icon-swing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-9deg); }
+  55% { transform: rotate(7deg); }
+  80% { transform: rotate(-3deg); }
+}
+
+[data-icon="plus"],
+[data-icon="minus"] { transition: transform var(--t-mid) var(--ease-out); }
+:is(button, a):hover > [data-icon="plus"] { transform: scale(1.14); }
+:is(button, a):hover > [data-icon="minus"] { transform: scale(.9); }
+
+/* 加载态图标自带 infinite 旋转，别再叠 CSS 旋转 */
+[data-icon="loader"] { transform-origin: 50% 50%; }

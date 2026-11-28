@@ -8,7 +8,6 @@ import LoginPage from '../auth/LoginPage'
 import { marketplace, refreshState, signIn } from '../store/marketplace'
 import { roleHome } from '../auth'
 import type { Account } from '../types'
-import '../auth/tailwind.css'
 
 const host = ref<HTMLDivElement>()
 const route = useRoute()

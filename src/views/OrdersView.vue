@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowRight, Check, Clock3, MapPin, ShoppingBag, X, Copy, Navigation, Phone } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
+import AppIcon from '../icons/AppIcon.vue'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
 import AccessGate from '../components/AccessGate.vue'
+import LiquidTabs from '../components/LiquidTabs.vue'
 import { marketplace, customerOrders, updateOrderStatus, pushToast } from '../store/marketplace'
+import { formatDateTime, formatPickupDate } from '../utils/format'
 import type { OrderStatus, PickupOrder } from '../types'
 
 type OrderFilter = 'all' | 'waiting' | 'pickup' | 'finished' | 'other'
@@ -33,7 +36,20 @@ const visibleOrders = computed(() => customerOrders.value.filter((order) => {
   if (filter.value === 'other') return ['cancelled', 'rejected', 'expired'].includes(order.status)
   return true
 }))
-const openOrders = computed(() => customerOrders.value.filter((order) => order.status === 'pending' || order.status === 'ready').length)
+const filterOptions = computed(() => filters.map((item) => ({
+  value: item.id,
+  label: item.label,
+  count: item.id === 'all'
+    ? customerOrders.value.length
+    : item.id === 'waiting'
+      ? customerOrders.value.filter((order) => order.status === 'pending').length
+      : item.id === 'pickup'
+        ? customerOrders.value.filter((order) => order.status === 'ready').length
+        : item.id === 'finished'
+          ? customerOrders.value.filter((order) => order.status === 'completed').length
+          : customerOrders.value.filter((order) => ['cancelled', 'rejected', 'expired'].includes(order.status)).length,
+})))
+function setFilter(value: string) { filter.value = value as OrderFilter }
 
 function orderTotal(order: PickupOrder) {
   return order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
@@ -56,26 +72,17 @@ function cancelOrder(order: PickupOrder) {
   <div v-else class="page-shell orders-page">
     <section class="page-masthead">
       <div>
-        <h1><span class="marker-word marker-teal">我的订单</span><span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
-        <p>预订记录、取货时间和取货码都在这里。</p>
+        <h1><span class="marker-word">我的订单</span><span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
       </div>
-      <RouterLink class="button button-primary" to="/"><span>继续逛好食</span><ArrowRight :size="16" /></RouterLink>
+      <RouterLink class="button button-primary" to="/"><span>继续逛好食</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
 
-    <div class="order-summary-strip">
-      <div class="summary-icon"><Clock3 :size="20" /></div>
-      <div><strong>{{ openOrders }} 笔订单还在进行中</strong></div>
-
-    </div>
-
-    <div class="order-filter-row" role="tablist" aria-label="订单状态筛选">
-      <button v-for="item in filters" :key="item.id" class="order-filter-tab" :class="{ active: filter === item.id }" role="tab" :aria-selected="filter === item.id" type="button" @click="filter = item.id">{{ item.label }}<span v-if="item.id === 'waiting' && customerOrders.some((order) => order.status === 'pending')">{{ customerOrders.filter((order) => order.status === 'pending').length }}</span></button>
-    </div>
+    <LiquidTabs class="orders-tabs" :model-value="filter" :options="filterOptions" aria-label="订单状态筛选" @update:model-value="setFilter" />
 
     <section v-if="visibleOrders.length" class="order-list" aria-label="订单列表">
       <article v-for="order in visibleOrders" :key="order.id" class="order-card" :class="`order-${order.status}`">
         <header class="order-card-head">
-          <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ order.createdAt.replace('T', ' ').slice(0, 16) }}</small></div></div>
+          <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ formatDateTime(order.createdAt) }}</small></div></div>
           <span class="status-label" :class="`status-${order.status}`"><i />{{ labels[order.status] }}</span>
         </header>
         <div class="order-card-main">
@@ -87,30 +94,29 @@ function cancelOrder(order: PickupOrder) {
             </div>
           </div>
           <aside class="order-pickup-panel">
-            <div class="pickup-panel-title"><MapPin :size="15" /><span>到店自提</span></div>
-            <small>{{ order.pickupDate }}</small><strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
+            <div class="pickup-panel-title"><AppIcon name="mapPin" :size="15" /><span>到店自提</span></div>
+            <small>{{ formatPickupDate(order.pickupDate) }}</small><strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
             <p>{{ order.address }}</p>
-            <div class="pickup-contact-actions"><button type="button" @click="copyAddress(order.address)"><Copy :size="13" />复制地址</button><a :href="mapLink(order)" target="_blank" rel="noopener noreferrer" :aria-label="`在地图中查找${order.storeName}`"><Navigation :size="13" />地图找店</a><a v-if="order.storePhone" :href="`tel:${order.storePhone.replace(/[^+0-9]/g, '')}`"><Phone :size="13" />联系门店</a></div>
+            <div class="pickup-contact-actions"><button type="button" @click="copyAddress(order.address)"><AppIcon name="copy" :size="13" replay />复制地址</button><a :href="mapLink(order)" target="_blank" rel="noopener noreferrer" :aria-label="`在地图中查找${order.storeName}`"><AppIcon name="navigation" :size="13" replay />地图找店</a><a v-if="order.storePhone" :href="`tel:${order.storePhone.replace(/[^+0-9]/g, '')}`"><AppIcon name="phone" :size="13" replay />联系门店</a></div>
             <div v-if="order.status === 'ready'" class="pickup-code-block">
               <small>向店员出示取货码</small>
               <div class="pickup-digits" :aria-label="`取货码 ${order.code.split('').join(' ')}`"><span v-for="(digit, index) in order.code.split('')" :key="`${order.id}-${index}`">{{ digit }}</span></div>
             </div>
-            <p v-else class="pickup-status-note"><Check v-if="order.status === 'completed'" :size="14" /><Clock3 v-else :size="14" />{{ descriptions[order.status] }}</p>
+            <p v-else class="pickup-status-note"><AppIcon v-if="order.status === 'completed'" name="confirmCircle" :size="14" /><AppIcon v-else name="clock" :size="14" />{{ descriptions[order.status] }}</p>
           </aside>
         </div>
         <footer class="order-card-foot">
           <span>订单号 <b>{{ order.id }}</b></span>
-          <div><strong>到店应付 <b>¥{{ orderTotal(order).toFixed(2) }}</b></strong><button v-if="order.status === 'pending' || order.status === 'ready'" class="order-cancel-button" :disabled="marketplace.busy" type="button" @click="cancelOrder(order)"><X :size="14" />取消预订</button></div>
+          <div><strong>到店应付 <b>¥{{ orderTotal(order).toFixed(2) }}</b></strong><button v-if="order.status === 'pending' || order.status === 'ready'" class="order-cancel-button" :disabled="marketplace.busy" type="button" @click="cancelOrder(order)"><AppIcon name="close" :size="14" replay />取消预订</button></div>
         </footer>
       </article>
     </section>
 
     <section v-else class="empty-state order-empty">
-      <div class="empty-art"><div class="empty-bag"><ShoppingBag :size="34" /></div><span class="empty-star">✳</span></div>
+      <div class="empty-art"><div class="empty-bag"><AppIcon name="shoppingBag" :size="34" /></div><span class="empty-star">✳</span></div>
 
       <h2>{{ customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
-      <p>{{ customerOrders.length ? '换个状态看看其他订单。' : '遇见喜欢的余量好食，就把它放进好食袋。' }}</p>
-      <RouterLink class="button button-primary" to="/"><span>去发现今日好食</span><ArrowRight :size="16" /></RouterLink>
+      <RouterLink class="button button-primary" to="/"><span>去发现今日好食</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
   </div>
 </template>

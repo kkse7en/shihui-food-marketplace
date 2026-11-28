@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Check, CircleAlert, ClipboardCheck, FolderOpen, Plus, Store, Trash2, X } from 'lucide-vue-next'
 import { addCategory, deleteCategory, isOfferCurrent, marketplace, reviewApplication, updateCategory } from '../store/marketplace'
+import AppIcon from '../icons/AppIcon.vue'
 import AccessGate from '../components/AccessGate.vue'
+import { formatDateTime } from '../utils/format'
 import type { MerchantApplication, CategoryId, FoodCategory } from '../types'
 
 const applicationNotes = reactive<Record<string, string>>({})
@@ -55,60 +56,57 @@ function removeCategory(category: FoodCategory) {
   <div v-else class="page-shell admin-page">
     <section class="page-masthead admin-masthead">
       <div>
-        <h1><span class="marker-word marker-lilac">平台管理</span><span class="masthead-dot">.</span></h1>
-        <p>商家申请、商品分类与订单概况。</p>
+        <h1><span class="marker-word">平台管理</span><span class="masthead-dot">.</span></h1>
       </div>
-
+      <span class="masthead-badge"><AppIcon name="shieldCheck" :size="15" />管理员视图</span>
     </section>
 
     <div class="admin-metrics">
-      <div><span>商家申请</span><strong>{{ marketplace.applications.length.toString().padStart(2, '0') }}</strong><small>{{ marketplace.applications.filter(a => a.status === 'pending').length }} 条待审核</small></div>
+      <div><span>商家申请</span><strong>{{ marketplace.applications.length.toString().padStart(2, '0') }}</strong></div>
       <div><span>待商家确认</span><strong>{{ waitingOrders.toString().padStart(2, '0') }}</strong></div>
       <div><span>当前在售商品</span><strong>{{ activeOffers.toString().padStart(2, '0') }}</strong></div>
       <div><span>商品分类</span><strong>{{ marketplace.categories.length.toString().padStart(2, '0') }}</strong></div>
     </div>
 
     <section class="admin-section" aria-labelledby="applications-heading">
-      <header class="section-heading seller-section-heading"><div><h2 id="applications-heading">入驻审核</h2></div><span class="admin-section-count"><Store :size="15" /> {{ marketplace.applications.length }} 条申请</span></header>
+      <header class="section-heading seller-section-heading"><div><h2 id="applications-heading">入驻审核</h2></div><span class="admin-section-count"><AppIcon name="store" :size="15" /> {{ marketplace.applications.length }} 条申请</span></header>
       <article v-for="application in marketplace.applications" :key="application.id" class="application-review-card">
         <div class="review-card-main">
           <div class="review-shop-mark">{{ application.shopName.slice(0, 1) }}</div>
-          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ marketplace.categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>{{ application.submittedAt }} 提交</small></div>
+          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ marketplace.categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>{{ formatDateTime(application.submittedAt) }} 提交</small></div>
         </div>
-        <p v-if="application.note" class="review-note"><CircleAlert :size="15" /> {{ application.note }}</p>
+        <p v-if="application.note" class="review-note" :class="`review-note-${application.status}`"><AppIcon v-if="application.status === 'approved'" name="confirm" :size="15" /><AppIcon v-else name="alert" :size="15" /> {{ application.note }}</p>
         <div v-if="application.status === 'pending'" class="review-actions">
           <label class="field-label">审核备注<input v-model.trim="applicationNotes[application.id]" maxlength="100" placeholder="补充说明或待修改项" /></label>
-          <div><button class="text-action danger-action" type="button" @click="requestRevision(application)" :disabled="marketplace.busy">要求补充</button><button class="button button-primary" type="button" @click="approve(application)" :disabled="marketplace.busy"><Check :size="15" /> 通过申请</button></div>
+          <div><button class="text-action danger-action" type="button" @click="requestRevision(application)" :disabled="marketplace.busy">要求补充</button><button class="button button-primary" type="button" @click="approve(application)" :disabled="marketplace.busy"><AppIcon name="confirm" :size="15" /> 通过申请</button></div>
         </div>
-        <div v-else-if="application.status === 'approved'" class="review-approved"><Check :size="15" /> 已审核通过，商家工作台已开放。</div>
+        <div v-else-if="application.status === 'approved'" class="review-approved"><AppIcon name="confirm" :size="15" /> 已审核通过，商家工作台已开放。</div>
       </article>
-      <div v-if="!marketplace.applications.length" class="admin-empty-inline"><ClipboardCheck :size="21" /><span>暂时没有待审核的商家申请。</span></div>
+      <div v-if="!marketplace.applications.length" class="admin-empty-inline"><AppIcon name="clipboardCheck" :size="21" /><span>暂时没有待审核的商家申请。</span></div>
     </section>
 
     <section class="admin-section category-admin-section" aria-labelledby="categories-heading">
-      <header class="section-heading seller-section-heading"><div><h2 id="categories-heading">商品分类管理</h2></div><button class="button button-ink" type="button" @click="showAddCategory = !showAddCategory"><Plus :size="16" /> 新增分类</button></header>
+      <header class="section-heading seller-section-heading"><div><h2 id="categories-heading">商品分类管理</h2></div><button class="button button-ink" type="button" @click="showAddCategory = !showAddCategory"><AppIcon name="plus" :size="16" replay /> 新增分类</button></header>
       <form v-if="showAddCategory" class="category-create-form" @submit.prevent="addNewCategory">
         <label class="field-label">分类名称<input v-model.trim="newCategory.name" required maxlength="18" placeholder="例如：谷物主食" /></label>
         <label class="field-label">简短说明<input v-model.trim="newCategory.description" maxlength="30" placeholder="在列表中显示的一句话" /></label>
-        <button class="button button-primary" type="submit" :disabled="marketplace.busy"><Check :size="15" /> 添加分类</button>
+        <button class="button button-primary" type="submit" :disabled="marketplace.busy"><AppIcon name="confirm" :size="15" /> 添加分类</button>
       </form>
       <div class="category-admin-list">
         <article v-for="(category, index) in marketplace.categories" :key="category.id" class="category-admin-row">
           <span class="category-order">{{ (index + 1).toString().padStart(2, '0') }}</span>
           <template v-if="editingCategoryId !== category.id">
             <div class="category-admin-name"><strong>{{ category.name }}</strong><span>{{ category.description }}</span></div>
-            <span class="category-usage"><FolderOpen :size="14" /> {{ marketplace.offers.filter((offer) => offer.categoryId === category.id).length }} 件商品</span>
-            <div class="category-admin-actions"><button class="icon-action" type="button" @click="startCategoryEdit(category)">编辑</button><button class="icon-action icon-action-danger" type="button" :disabled="categoryIsUsed(category.id)" :title="categoryIsUsed(category.id) ? '分类下还有商品，不能删除' : '删除分类'" :aria-label="`删除${category.name}分类`" @click="removeCategory(category)"><Trash2 :size="15" /></button></div>
+            <span class="category-usage"><AppIcon name="folder" :size="14" /> {{ marketplace.offers.filter((offer) => offer.categoryId === category.id).length }} 件商品</span>
+            <div class="category-admin-actions"><button class="icon-action" type="button" @click="startCategoryEdit(category)">编辑</button><button class="icon-action icon-action-danger" type="button" :disabled="categoryIsUsed(category.id)" :title="categoryIsUsed(category.id) ? '分类下还有商品，不能删除' : '删除分类'" :aria-label="`删除${category.name}分类`" @click="removeCategory(category)"><AppIcon name="trash" :size="15" replay /></button></div>
           </template>
           <form v-else class="category-edit-form" @submit.prevent="saveCategory(category.id)">
             <label class="sr-only" :for="`category-name-${index}`">分类名称</label><input :id="`category-name-${index}`" v-model.trim="categoryDraft.name" required maxlength="18" />
             <label class="sr-only" :for="`category-desc-${index}`">分类说明</label><input :id="`category-desc-${index}`" v-model.trim="categoryDraft.description" required maxlength="30" />
-            <button class="icon-action" type="submit" :disabled="marketplace.busy" aria-label="保存分类"><Check :size="16" /></button><button class="icon-action" type="button" aria-label="取消编辑" @click="editingCategoryId = null"><X :size="16" /></button>
+            <button class="icon-action" type="submit" :disabled="marketplace.busy" aria-label="保存分类"><AppIcon name="confirm" :size="16" /></button><button class="icon-action" type="button" aria-label="取消编辑" @click="editingCategoryId = null"><AppIcon name="close" :size="16" replay /></button>
           </form>
         </article>
       </div>
     </section>
-
-
   </div>
 </template>
