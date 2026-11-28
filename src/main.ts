@@ -1,7 +1,8 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import '@fontsource-variable/noto-sans-sc'
-import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/noto-serif-sc'
+import '@fontsource-variable/fraunces'
 import App from './App.vue'
 import HomeView from './views/HomeView.vue'
 import FavoritesView from './views/FavoritesView.vue'
@@ -9,12 +10,16 @@ import OrdersView from './views/OrdersView.vue'
 import SellerView from './views/SellerView.vue'
 import AdminView from './views/AdminView.vue'
 import './style.css'
+import './styles/icons.css'
 import './styles/storefront.css'
+import './styles/auth.css'
+import './styles/marks.css'
 import { initializeMarketplace, marketplace } from './store/marketplace'
 const AuthView = () => import('./views/AuthView.vue')
 import { roleHome } from './auth'
-import './styles/auth.css'
-import './styles/marks.css'
+import { rescanReveal, startReveal } from './composables/useReveal'
+
+document.documentElement.classList.add('reveal-ready')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -42,6 +47,10 @@ router.beforeEach(async (to) => {
 
 router.afterEach((to) => {
   document.title = `${String(to.meta.title ?? '附近好食')} · 拾惠`
+  rescanReveal()
 })
 
-createApp(App).use(router).mount('#app')
+const app = createApp(App)
+app.use(router)
+app.mount('#app')
+startReveal()

@@ -1,9 +1,11 @@
-/* Shared editorial accents: decoration never intercepts text or pointer input. */
+/* 强调标记：一块实色马克笔底色，不遮挡文字与指针。
+   全站只用叶色一族：信号色必须稀有，才配叫信号。 */
 .marker-word {
-  --marker-color: var(--yellow);
+  --marker-color: var(--leaf-soft);
   position: relative;
   z-index: 0;
   display: inline-block;
+  padding: 0 .08em;
   isolation: isolate;
   white-space: nowrap;
 }
@@ -11,29 +13,29 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: .08em -.12em .08em -.12em;
-  height: auto;
+  inset: .16em 0 .05em;
+  border-radius: .42em;
   background: var(--marker-color);
-  clip-path: polygon(1% 7%, 12% 4%, 26% 6%, 43% 2%, 59% 5%, 76% 1%, 90% 4%, 99% 2%, 98% 97%, 84% 94%, 66% 98%, 49% 95%, 32% 99%, 15% 96%, 0 98%, 1% 69%, 0 31%);
-  transform: rotate(-1deg);
+  /* 高亮块与文字同一个平面：不歪、不斜。斜一点就"浮"起来了。 */
   pointer-events: none;
 }
-.marker-mint { --marker-color: var(--mint); }
-.marker-teal { --marker-color: var(--teal); }
-.marker-blush { --marker-color: var(--blush); }
-.marker-lilac { --marker-color: var(--lilac); }
+/* 更重的一笔：用在 hero 这类唯一的主句上 */
+.marker-leaf { --marker-color: var(--leaf); }
+
 .sketch-strike { position: relative; display: inline-block; text-decoration: none; white-space: nowrap; }
 .sketch-strike::after {
   content: '';
   position: absolute;
-  top: 50%;
-  left: -5%;
-  width: 110%;
-  height: .7em;
-  transform: translateY(-50%) rotate(-4deg);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 18' preserveAspectRatio='none'%3E%3Cpath d='M3 12C25 5 57 12 117 5' fill='none' stroke='%23cb5521' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M11 14C45 11 74 8 110 9' fill='none' stroke='%23cb5521' stroke-opacity='.3' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  top: 52%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 2px;
+  background: rgba(164, 79, 48, .5);
+  transform: translateY(-50%);
   pointer-events: none;
 }
+
 @media (forced-colors: active) {
   .marker-word::before { display: none; }
   .sketch-strike { text-decoration: line-through; }

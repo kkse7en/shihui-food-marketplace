@@ -6,9 +6,16 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $localRoot = Join-Path $projectRoot '.local'
+# MySQL 8 的 mysqld 在 datadir 含非 ASCII 字符时会直接拒绝启动（例如项目放在中文路径下）。
+# 这种情况下把数据目录挪到 %LOCALAPPDATA% 的纯 ASCII 路径，其余文件仍留在 .local。
 $dataPath = Join-Path $localRoot 'mysql-data'
+if ($projectRoot -match '[^\x00-\x7F]') {
+    $dataPath = Join-Path $env:LOCALAPPDATA 'shihui-local/mysql-data'
+    Write-Host "Project path contains non-ASCII characters; MySQL data directory moved to $dataPath"
+}
 $credentialsPath = Join-Path $localRoot 'db-env.ps1'
 New-Item -ItemType Directory -Force $localRoot | Out-Null
+New-Item -ItemType Directory -Force (Split-Path $dataPath -Parent) | Out-Null
 if (-not (Test-Path (Join-Path $mysqlBin 'mysqld.exe'))) { throw 'MySQL 8.0 is required. Update mysqlBin in scripts/start-local.ps1 for your installation.' }
 if (-not (Test-Path $credentialsPath)) {
     if (Test-Path $dataPath) { throw 'Existing local database has no credentials file. Restore .local/db-env.ps1 before continuing.' }
