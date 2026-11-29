@@ -143,6 +143,27 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void protectedRoutesRejectAnonymousWrongRolesAndDeletedSessions() throws Exception {
+    mvc.perform(get("/api/events")).andExpect(status().isUnauthorized());
+    mvc.perform(post("/api/seller/offers").with(csrf())).andExpect(status().isUnauthorized());
+    mvc.perform(put("/api/admin/applications/unknown").with(csrf()))
+        .andExpect(status().isUnauthorized());
+    MockHttpSession buyer = login("customer");
+    MockHttpSession seller = login("merchant");
+    MockHttpSession admin = login("admin");
+    mvc.perform(post("/api/seller/offers").session(buyer).with(csrf()))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/orders").session(seller).with(csrf()))
+        .andExpect(status().isForbidden());
+    mvc.perform(put("/api/favorites/offer-bread-set").session(admin).with(csrf()))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/unlisted").session(admin)).andExpect(status().isForbidden());
+    db.update("UPDATE users SET role='CUSTOMER' WHERE username='merchant'");
+    mvc.perform(post("/api/seller/offers").session(seller).with(csrf()))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void authenticationCsrfAndRoleBoundaries() throws Exception {
     mvc.perform(post("/api/auth/login").contentType("application/json").content("{}"))
         .andExpect(status().isForbidden());
@@ -172,7 +193,7 @@ class MarketplaceIntegrationTest {
                 .with(csrf())
                 .contentType("application/json")
                 .content(json.writeValueAsBytes(draft("测试", 3))))
-        .andExpect(status().isNotFound());
+        .andExpect(status().isForbidden());
     assertThat(
             db.one("SELECT password_hash FROM users WHERE username='customer'")
                 .get("passwordHash")
