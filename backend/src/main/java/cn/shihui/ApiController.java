@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -66,6 +67,7 @@ class ApiController {
   }
 
   @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  @PreAuthorize("isAuthenticated()")
   SseEmitter events(HttpServletRequest request, @RequestParam(defaultValue = "") String clientId) {
     AuthService.Actor user = auth.require(request);
     return hub.connect(
@@ -75,6 +77,7 @@ class ApiController {
   }
 
   @PostMapping("/applications")
+  @PreAuthorize("hasRole('MERCHANT')")
   Map<String, Boolean> apply(
       @Valid @RequestBody ApplicationInput input, HttpServletRequest request) {
     management.apply(auth.require(request), input);
@@ -82,6 +85,7 @@ class ApiController {
   }
 
   @PutMapping("/admin/applications/{id}")
+  @PreAuthorize("hasRole('ADMIN')")
   Map<String, Boolean> review(
       @PathVariable String id, @Valid @RequestBody ReviewInput input, HttpServletRequest request) {
     management.review(auth.admin(request), id, input);
@@ -89,6 +93,7 @@ class ApiController {
   }
 
   @PostMapping("/admin/categories")
+  @PreAuthorize("hasRole('ADMIN')")
   Map<String, String> category(
       @Valid @RequestBody CategoryInput input, HttpServletRequest request) {
     auth.admin(request);
@@ -96,6 +101,7 @@ class ApiController {
   }
 
   @PutMapping("/admin/categories/{id}")
+  @PreAuthorize("hasRole('ADMIN')")
   Map<String, String> categoryEdit(
       @PathVariable String id,
       @Valid @RequestBody CategoryInput input,
@@ -105,6 +111,7 @@ class ApiController {
   }
 
   @DeleteMapping("/admin/categories/{id}")
+  @PreAuthorize("hasRole('ADMIN')")
   Map<String, Boolean> categoryDelete(@PathVariable String id, HttpServletRequest request) {
     auth.admin(request);
     management.deleteCategory(id);
@@ -112,41 +119,48 @@ class ApiController {
   }
 
   @PostMapping("/seller/offers")
+  @PreAuthorize("hasRole('MERCHANT')")
   Map<String, String> offer(@Valid @RequestBody OfferInput input, HttpServletRequest request) {
     return Map.of("id", management.saveOffer(auth.require(request), null, input));
   }
 
   @PutMapping("/seller/offers/{id}")
+  @PreAuthorize("hasRole('MERCHANT')")
   Map<String, String> offerEdit(
       @PathVariable String id, @Valid @RequestBody OfferInput input, HttpServletRequest request) {
     return Map.of("id", management.saveOffer(auth.require(request), id, input));
   }
 
   @DeleteMapping("/seller/offers/{id}")
+  @PreAuthorize("hasRole('MERCHANT')")
   Map<String, Boolean> offerDelete(@PathVariable String id, HttpServletRequest request) {
     management.deleteOffer(auth.require(request), id);
     return Map.of("ok", true);
   }
 
   @PutMapping("/favorites/{id}")
+  @PreAuthorize("hasRole('CUSTOMER')")
   Map<String, Boolean> favorite(@PathVariable String id, HttpServletRequest request) {
     management.favorite(auth.require(request), id, true);
     return Map.of("ok", true);
   }
 
   @DeleteMapping("/favorites/{id}")
+  @PreAuthorize("hasRole('CUSTOMER')")
   Map<String, Boolean> unfavorite(@PathVariable String id, HttpServletRequest request) {
     management.favorite(auth.require(request), id, false);
     return Map.of("ok", true);
   }
 
   @PostMapping("/orders")
+  @PreAuthorize("hasRole('CUSTOMER')")
   Map<String, String> createOrder(
       @Valid @RequestBody OrderInput input, HttpServletRequest request) {
     return Map.of("id", orders.create(auth.require(request), input));
   }
 
   @PutMapping("/orders/{id}/status")
+  @PreAuthorize("hasAnyRole('CUSTOMER', 'MERCHANT')")
   Map<String, Boolean> status(
       @PathVariable String id, @Valid @RequestBody StatusInput input, HttpServletRequest request) {
     orders.transition(auth.require(request), id, input.status());
@@ -154,6 +168,7 @@ class ApiController {
   }
 
   @PostMapping("/orders/{id}/verify")
+  @PreAuthorize("hasRole('MERCHANT')")
   Map<String, Boolean> verify(
       @PathVariable String id, @Valid @RequestBody VerifyInput input, HttpServletRequest request) {
     String error = orders.verify(auth.require(request), id, input.code());
@@ -162,6 +177,7 @@ class ApiController {
   }
 
   @PutMapping("/notifications/read")
+  @PreAuthorize("isAuthenticated()")
   Map<String, Boolean> read(HttpServletRequest request) {
     management.readNotifications(auth.require(request));
     return Map.of("ok", true);

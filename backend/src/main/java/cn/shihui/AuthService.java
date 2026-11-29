@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +15,7 @@ class AuthService {
   private final Database db;
   private final PasswordEncoder passwords;
   private final EventHub hub;
-  private final Map<String, List<Long>> attempts = new ConcurrentHashMap<>();
+  private final Map<String, List<Long>> attempts = new LinkedHashMap<>(128, 0.75f, true);
   private final String dummyHash;
 
   AuthService(Database db, PasswordEncoder passwords, EventHub hub) {
@@ -112,7 +111,9 @@ class AuthService {
         .removeIf(
             e ->
                 e.getValue().isEmpty() || e.getValue().get(e.getValue().size() - 1) < now - 300000);
-    if (attempts.size() > 10000) throw new ApiException(429, "登录请求较多，请稍后重试");
+    if (!attempts.containsKey(request.getRemoteAddr()) && attempts.size() >= 10000) {
+      attempts.remove(attempts.keySet().iterator().next());
+    }
     List<Long> history =
         attempts.computeIfAbsent(request.getRemoteAddr(), key -> new ArrayList<>());
     history.removeIf(t -> t < now - 300000);
