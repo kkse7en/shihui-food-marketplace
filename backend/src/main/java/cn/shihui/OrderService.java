@@ -135,7 +135,6 @@ class OrderService {
     }
     if (!target.equals("expired") && !Database.time(order, "pickupEnd").isAfter(db.now()))
       throw new ApiException(409, "订单已超过取货时间");
-    if (target.equals("cancelled") || target.equals("rejected")) release(order);
     setStatus(order, target);
   }
 
@@ -190,6 +189,8 @@ class OrderService {
   }
 
   private void setStatus(Map<String, Object> order, String status) {
+    if (status.equals("cancelled") || status.equals("rejected") || status.equals("expired"))
+      release(order);
     db.update("UPDATE pickup_orders SET status=? WHERE id=?", status, order.get("id"));
     String title =
         switch (status) {

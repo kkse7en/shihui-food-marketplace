@@ -600,6 +600,29 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void expiryRestoresOnlyStockThatCanStillBeSold() {
+    db.update(
+        "UPDATE offers SET pickup_end=? WHERE id='offer-carrots'",
+        LocalDateTime.parse("2026-10-22T21:00:00"));
+    int carrots = db.count("SELECT stock FROM offers WHERE id='offer-carrots'");
+    int tomatoes = db.count("SELECT stock FROM offers WHERE id='offer-tomatoes'");
+    OrderInput reservation = new OrderInput(
+        List.of(new OrderLineInput("offer-carrots", 1), new OrderLineInput("offer-tomatoes", 1)),
+        UUID.randomUUID().toString());
+    String id = orders.create(customer, reservation);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-carrots'")).isEqualTo(carrots - 1);
+
+    clock.instant = clock.instant.plusSeconds(3600);
+    orders.expire();
+    orders.expire();
+
+    assertThat(db.one("SELECT status FROM pickup_orders WHERE id=?", id).get("status"))
+        .isEqualTo("expired");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-carrots'")).isEqualTo(carrots);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-tomatoes'")).isEqualTo(tomatoes - 1);
+  }
+
+  @Test
   void expiredOrdersDoNotRestoreExpiredStock() {
     String id = order("offer-bread-set");
     assertThatThrownBy(() -> orders.transition(merchant, id, "expired"))
