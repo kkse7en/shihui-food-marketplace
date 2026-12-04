@@ -54,14 +54,14 @@ async function checkout() {
                   <div class="quantity-stepper compact">
                     <button :aria-label="`减少${line.offer.name}数量`" type="button" @click="setCartQuantity(line.offer.id, line.quantity - 1)"><AppIcon name="minus" :size="13" /></button>
                     <span>{{ line.quantity }}</span>
-                    <button :aria-label="`增加${line.offer.name}数量`" :disabled="line.quantity >= line.offer.stock" type="button" @click="setCartQuantity(line.offer.id, line.quantity + 1)"><AppIcon name="plus" :size="13" /></button>
+                    <button :aria-label="`增加${line.offer.name}数量`" :disabled="line.quantity >= line.offer.stock || line.offer.status !== 'active' || !isOfferCurrent(line.offer)" type="button" @click="setCartQuantity(line.offer.id, line.quantity + 1)"><AppIcon name="plus" :size="13" /></button>
                   </div>
                   <button class="remove-line" :aria-label="`移除${line.offer.name}`" type="button" @click="removeFromCart(line.offer.id)"><AppIcon name="trash" :size="15" replay /></button>
                 </div>
               </div>
             </article>
           </div>
-          <div v-else class="cart-empty">
+          <div v-else-if="!missingLines.length" class="cart-empty">
             <div class="empty-basket"><AppIcon name="shoppingBag" :size="36" :stroke="1.3" /></div>
             <h3>好食袋还空着呢</h3>
             <button class="button button-ink" type="button" @click="marketplace.cartOpen = false">去逛一逛</button>

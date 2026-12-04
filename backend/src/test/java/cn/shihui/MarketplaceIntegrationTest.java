@@ -560,6 +560,27 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void visibleOrdersKeepTheirOwnLineItems() {
+    String bread = order("offer-bread-set");
+    String carrots = order("offer-carrots", 2, UUID.randomUUID().toString());
+    assertThat(query.orders(customer))
+        .hasSize(2)
+        .anySatisfy(row -> {
+          assertThat(row).containsEntry("id", bread);
+          assertThat(row.get("lines")).isEqualTo(db.rows(
+              "SELECT offer_id,category_id,name,unit,price,quantity,image FROM order_lines WHERE order_id=?",
+              bread));
+        })
+        .anySatisfy(row -> {
+          assertThat(row).containsEntry("id", carrots);
+          assertThat(row.get("lines")).isEqualTo(db.rows(
+              "SELECT offer_id,category_id,name,unit,price,quantity,image FROM order_lines WHERE order_id=?",
+              carrots));
+        });
+    assertThat(query.orders(merchant)).extracting(row -> row.get("id")).containsExactly(bread);
+  }
+
+  @Test
   void pickupCodeOwnershipAttemptsAndExactlyOnce() {
     String id = order("offer-bread-set");
     orders.transition(merchant, id, "ready");
