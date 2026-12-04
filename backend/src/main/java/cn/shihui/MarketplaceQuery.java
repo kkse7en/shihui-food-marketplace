@@ -98,14 +98,23 @@ class MarketplaceQuery {
   }
 
   List<Map<String, Object>> orders(AuthService.Actor actor) {
-    String sql = "SELECT p.*,s.owner_id FROM pickup_orders p JOIN stores s ON s.id=p.store_id ";
+    String from = " FROM pickup_orders p JOIN stores s ON s.id=p.store_id";
+    boolean admin = actor.role().equals("ADMIN");
+    String scope = admin ? "" : " WHERE p.user_id=? OR s.owner_id=?";
+    Object[] params = admin ? new Object[0] : new Object[] {actor.id(), actor.id()};
     List<Map<String, Object>> rows =
-        actor.role().equals("ADMIN")
-            ? db.rows(sql + "ORDER BY p.created_at DESC")
-            : db.rows(
-                sql + "WHERE p.user_id=? OR s.owner_id=? ORDER BY p.created_at DESC",
-                actor.id(),
-                actor.id());
+        db.rows("SELECT p.*" + from + scope + " ORDER BY p.created_at DESC", params);
+    if (rows.isEmpty()) return rows;
+
+    Map<Object, List<Map<String, Object>>> linesByOrder = new HashMap<>();
+    for (Map<String, Object> line :
+        db.rows(
+            "SELECT l.order_id,l.offer_id,l.category_id,l.name,l.unit,l.price,l.quantity,l.image"
+                + from + " JOIN order_lines l ON l.order_id=p.id" + scope + " ORDER BY l.id",
+            params)) {
+      Object orderId = line.remove("orderId");
+      linesByOrder.computeIfAbsent(orderId, id -> new ArrayList<>()).add(line);
+    }
     for (Map<String, Object> row : rows) {
       boolean customer = actor.id().equals(row.get("userId"));
       row.put("code", customer && "ready".equals(row.get("status")) ? row.get("pickupCode") : "");
@@ -114,17 +123,11 @@ class MarketplaceQuery {
       row.put("pickupDate", start.toLocalDate().toString());
       row.put("pickupStart", start.format(DateTimeFormatter.ofPattern("HH:mm")));
       row.put("pickupEnd", end.format(DateTimeFormatter.ofPattern("HH:mm")));
-      row.put(
-          "lines",
-          db.rows(
-              "SELECT offer_id,category_id,name,unit,price,quantity,image FROM order_lines WHERE"
-                  + " order_id=? ORDER BY id",
-              row.get("id")));
+      row.put("lines", linesByOrder.getOrDefault(row.get("id"), List.of()));
       row.remove("pickupCode");
       row.remove("requestKey");
       row.remove("verifyAttempts");
       row.remove("verifyLockedUntil");
-      row.remove("ownerId");
     }
     return rows;
   }

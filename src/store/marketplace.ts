@@ -43,12 +43,20 @@ let refreshPromise: Promise<void> | null = null
 let refreshAgain = false
 let initialized = false
 let orderRequest: { serialized: string; key: string } | null = null
+
+function requestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 const streamClientId = (() => {
+  const id = requestId()
   try {
-    const id = sessionStorage.getItem('shihui-stream-client-id') || crypto.randomUUID()
+    const saved = sessionStorage.getItem('shihui-stream-client-id')
+    if (saved) return saved
     sessionStorage.setItem('shihui-stream-client-id', id)
-    return id
-  } catch { return crypto.randomUUID() }
+  } catch { /* A per-page ID still works when session storage is unavailable. */ }
+  return id
 })()
 
 function connect() {
@@ -156,17 +164,24 @@ export function addToCart(offer: FoodOffer, quantity = 1) {
   pushToast('放进今日好食袋了'); return true
 }
 export function setCartQuantity(id: string, quantity: number) {
+  const line = marketplace.cart.find(item => item.offerId === id)
+  if (!line || !Number.isInteger(quantity)) return
   if (quantity < 1) { removeFromCart(id); return }
-  const offer = marketplace.offers.find(o => o.id === id), line = marketplace.cart.find(l => l.offerId === id)
-  if (!offer || quantity > offer.stock) { pushToast('数量不能超过当前余量', 'error'); return }
-  if (line) line.quantity = quantity
+  if (quantity > line.quantity) {
+    const offer = marketplace.offers.find(item => item.id === id)
+    if (!offer || offer.status !== 'active' || !isOfferCurrent(offer) || quantity > offer.stock) {
+      pushToast('数量不能超过当前余量', 'error')
+      return
+    }
+  }
+  line.quantity = quantity
 }
 export function removeFromCart(id: string) { marketplace.cart = marketplace.cart.filter(l => l.offerId !== id) }
 export async function createOrder() {
   if (!marketplace.user) { marketplace.cartOpen = false; marketplace.authOpen = true; return null }
   if (!marketplace.cart.length) return null
   const serialized = JSON.stringify(marketplace.cart)
-  if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: crypto.randomUUID() }
+  if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: requestId() }
   const result = await mutate<{ id: string }>('/orders', 'POST', { lines: marketplace.cart, requestKey: orderRequest.key }, '预订已送到小店，等商家确认。')
   if (result) {
     marketplace.cart = []; marketplace.cartOpen = false; marketplace.lastOrderId = result.id; orderRequest = null
