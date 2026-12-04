@@ -48,10 +48,17 @@ record OfferInput(
     @Min(0) Long version) {}
 
 record OrderLineInput(
-    @NotBlank @Size(max = 40) String offerId, @NotNull @Min(1) @Max(100000) Integer quantity) {}
+    @NotBlank @Size(max = 40) String offerId,
+    @NotNull @Min(1) @Max(100000) Integer quantity,
+    @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2)
+        BigDecimal expectedPrice) {
+  OrderLineInput(String offerId, Integer quantity) {
+    this(offerId, quantity, null);
+  }
+}
 
 record OrderInput(
-    @NotEmpty @Size(max = 30) List<@Valid OrderLineInput> lines,
+    @NotEmpty @Size(max = 30) List<@NotNull @Valid OrderLineInput> lines,
     @NotBlank @Pattern(regexp = "[a-zA-Z0-9-]{16,80}") String requestKey) {}
 
 record StatusInput(@NotBlank @Pattern(regexp = "ready|cancelled|rejected|expired") String status) {}

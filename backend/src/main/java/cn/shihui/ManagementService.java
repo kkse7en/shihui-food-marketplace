@@ -235,10 +235,12 @@ class ManagementService {
       if (db.count("SELECT COUNT(*) FROM favorites WHERE user_id=? AND offer_id=?", user.id(), id)
           == 0) db.update("INSERT INTO favorites(user_id,offer_id) VALUES(?,?)", user.id(), id);
     } else db.update("DELETE FROM favorites WHERE user_id=? AND offer_id=?", user.id(), id);
+    hub.changedFor(user.id());
   }
 
   @Transactional
   public void readNotifications(AuthService.Actor user) {
     db.update("UPDATE notifications SET is_read=TRUE WHERE user_id=?", user.id());
+    hub.changedFor(user.id());
   }
 }

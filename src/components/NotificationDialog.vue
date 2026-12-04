@@ -7,7 +7,7 @@ import { marketplace, readNotifications, unreadCount } from '../store/marketplac
 import { formatDateTime } from '../utils/format'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
-const { dialog } = useDialog(toRef(props, 'open'), () => emit('close'))
+useDialog(toRef(props, 'open'), () => emit('close'))
 </script>
 <template>
   <Teleport to="body"><Transition name="overlay">

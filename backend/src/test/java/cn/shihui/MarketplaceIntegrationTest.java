@@ -600,6 +600,36 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void checkoutRejectsChangedPricesBeforeWritingAndCanRetry() throws Exception {
+    MockHttpSession session = login("customer");
+    String key = UUID.randomUUID().toString();
+    int stock = db.count("SELECT stock FROM offers WHERE id='offer-bread-set'");
+    BigDecimal current = (BigDecimal) db.one(
+        "SELECT price FROM offers WHERE id='offer-bread-set'").get("price");
+    String path = "/api/orders";
+    mvc.perform(post(path).session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(new OrderInput(
+                List.of(new OrderLineInput("offer-bread-set", 1, current.add(BigDecimal.ONE))), key))))
+        .andExpect(status().isConflict());
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isZero();
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(stock);
+    mvc.perform(post(path).session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(new OrderInput(
+                List.of(new OrderLineInput("offer-bread-set", 1, current)), key))))
+        .andExpect(status().isOk());
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(stock - 1);
+  }
+
+  @Test
+  void checkoutRejectsAnEmptyLine() throws Exception {
+    mvc.perform(post("/api/orders").session(login("customer")).with(csrf())
+            .contentType("application/json")
+            .content("{\"lines\":[null],\"requestKey\":\"validation-case-1234\"}"))
+        .andExpect(status().isBadRequest());
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isZero();
+  }
+
+  @Test
   void expiryRestoresOnlyStockThatCanStillBeSold() {
     db.update(
         "UPDATE offers SET pickup_end=? WHERE id='offer-carrots'",
