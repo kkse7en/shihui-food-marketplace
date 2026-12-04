@@ -47,7 +47,13 @@ class EventHub {
   }
 
   void changed() {
-    Runnable broadcast = () -> connections.forEach((id, c) -> send(id, c, "changed"));
+    changedFor(null);
+  }
+
+  void changedFor(String userId) {
+    Runnable broadcast = () -> connections.forEach((id, c) -> {
+      if (userId == null || userId.equals(c.userId())) send(id, c, "changed");
+    });
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
           new TransactionSynchronization() {

@@ -1,7 +1,7 @@
-import { nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
+import { nextTick, onUnmounted, useTemplateRef, watch, type Ref } from 'vue'
 
 export function useDialog(open: Ref<boolean>, close: () => void) {
-  const dialog = ref<HTMLElement | null>(null)
+  const dialog = useTemplateRef<HTMLElement>('dialog')
   let previousFocus: HTMLElement | null = null
   let previousOverflow = ''
 
@@ -30,7 +30,7 @@ export function useDialog(open: Ref<boolean>, close: () => void) {
   function cleanup() {
     document.removeEventListener('keydown', onKeydown)
     document.body.style.overflow = previousOverflow
-    previousFocus?.focus({ preventScroll: true })
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
   }
 
   watch(open, async (isOpen) => {
@@ -40,9 +40,8 @@ export function useDialog(open: Ref<boolean>, close: () => void) {
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKeydown)
     await nextTick()
-    dialog.value?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+    if (open.value) dialog.value?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
   })
 
   onUnmounted(() => { if (open.value) cleanup() })
-  return { dialog }
 }

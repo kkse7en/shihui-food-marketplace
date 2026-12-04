@@ -15,7 +15,7 @@ const emit = defineEmits<{
   decrement: []
 }>()
 
-const { dialog } = useDialog(computed(() => props.offer !== null), () => emit('close'))
+useDialog(computed(() => props.offer !== null), () => emit('close'))
 </script>
 
 <template>

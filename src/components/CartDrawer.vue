@@ -8,7 +8,7 @@ import { cartSubtotal, createOrder, marketplace, removeFromCart, setCartQuantity
 import { formatPickupDate } from '../utils/format'
 
 const router = useRouter()
-const { dialog } = useDialog(computed(() => marketplace.cartOpen), () => { marketplace.cartOpen = false })
+useDialog(computed(() => marketplace.cartOpen), () => { marketplace.cartOpen = false })
 const lines = computed(() => marketplace.cart.flatMap((line) => {
   const offer = marketplace.offers.find((item) => item.id === line.offerId)
   return offer ? [{ ...line, offer }] : []

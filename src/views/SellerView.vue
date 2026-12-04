@@ -15,7 +15,7 @@ const codeEntries = reactive<Record<string, string>>({})
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
 const newOffer = reactive({ pickupDate: today, image: '', name: '', categoryId: (marketplace.categories[0]?.id ?? 'bakery') as CategoryId, description: '', unit: '1 份', price: 0, originalPrice: 0, stock: 1, pickupStart: '18:00', pickupEnd: '20:00' })
 const editingId = ref<string | null>(null)
-const editDraft = reactive({ version: 0, pickupDate: '', image: '', name: '', description: '', unit: '', price: 0, originalPrice: 0, stock: 0, pickupStart: '', pickupEnd: '' })
+const editDraft = reactive({ version: 0, categoryId: '' as CategoryId, pickupDate: '', image: '', name: '', description: '', unit: '', price: 0, originalPrice: 0, stock: 0, pickupStart: '', pickupEnd: '' })
 const shopName = computed(() => marketplace.application?.shopName ?? '')
 const storeOffers = computed(() => marketplace.offers.filter((offer) => offer.storeId === marketplace.storeId))
 const storeOrders = computed(() => marketplace.orders.filter((order) => order.storeId === marketplace.storeId))
@@ -71,7 +71,12 @@ async function publishOffer() {
 
 function startEditing(offer: FoodOffer) {
   editingId.value = offer.id
-  Object.assign(editDraft, { version: offer.version, pickupDate: offer.pickupDate, image: offer.image, name: offer.name, description: offer.description, unit: offer.unit, price: offer.price, originalPrice: offer.originalPrice, stock: offer.stock, pickupStart: offer.pickupStart, pickupEnd: offer.pickupEnd })
+  Object.assign(editDraft, {
+    version: offer.version, categoryId: offer.categoryId, pickupDate: offer.pickupDate,
+    image: offer.image, name: offer.name, description: offer.description, unit: offer.unit,
+    price: offer.price, originalPrice: offer.originalPrice, stock: offer.stock,
+    pickupStart: offer.pickupStart, pickupEnd: offer.pickupEnd,
+  })
 }
 
 async function saveOffer(offer: FoodOffer) {
@@ -79,7 +84,13 @@ async function saveOffer(offer: FoodOffer) {
     pushToast('请检查商品名称、价格、库存与取货时间。', 'error')
     return
   }
-  const saved = await updateOffer(offer.id, { version: editDraft.version, pickupDate: editDraft.pickupDate, image: editDraft.image, name: editDraft.name.trim(), description: editDraft.description.trim(), unit: editDraft.unit.trim(), price: Number(editDraft.price), originalPrice: Number(editDraft.originalPrice), stock: Number(editDraft.stock), pickupStart: editDraft.pickupStart, pickupEnd: editDraft.pickupEnd, cutoffLabel: `截止 ${editDraft.pickupEnd}` })
+  if (offer.version !== editDraft.version) return
+  const saved = await updateOffer(offer.id, {
+    ...editDraft,
+    name: editDraft.name.trim(),
+    description: editDraft.description.trim() || '今日新鲜余量，数量有限。',
+    unit: editDraft.unit.trim(),
+  })
   if (saved) editingId.value = null
 }
 
@@ -156,6 +167,7 @@ function rejectOrder(order: PickupOrder) {
             </div>
             <form v-else class="seller-edit-form form-grid" @submit.prevent="saveOffer(offer)">
               <label class="field-label">名称<input v-model.trim="editDraft.name" required maxlength="60" /></label>
+              <label class="field-label">分类<span class="select-with-icon"><select v-model="editDraft.categoryId" required><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><AppIcon name="chevronDown" :size="15" /></span></label>
               <label class="field-label">规格<input v-model.trim="editDraft.unit" required maxlength="30" /></label>
               <label class="field-label">售价<input v-model.number="editDraft.price" required type="number" min="0.01" step="0.01" /></label>
               <label class="field-label">日常价<input v-model.number="editDraft.originalPrice" required type="number" min="0.01" step="0.01" /></label>
@@ -165,7 +177,8 @@ function rejectOrder(order: PickupOrder) {
               <label class="field-label">开始取货<input v-model="editDraft.pickupStart" required type="time" /></label>
               <label class="field-label">结束取货<input v-model="editDraft.pickupEnd" required type="time" /></label>
               <label class="field-label field-wide">说明<textarea v-model.trim="editDraft.description" rows="2" maxlength="180" /></label>
-              <div class="form-actions field-wide"><button class="text-action" type="button" @click="editingId = null">取消</button><button class="button button-primary" type="submit" :disabled="marketplace.busy"><AppIcon name="confirm" :size="16" /> 保存修改</button></div>
+              <p v-if="offer.version !== editDraft.version" class="field-wide" role="status">商品或库存已变化。载入最新数据后可重新编辑。</p>
+              <div class="form-actions field-wide"><button class="text-action" type="button" @click="editingId = null">取消</button><button v-if="offer.version !== editDraft.version" class="button button-primary" type="button" @click="startEditing(offer)">载入最新数据</button><button v-else class="button button-primary" type="submit" :disabled="marketplace.busy"><AppIcon name="confirm" :size="16" /> 保存修改</button></div>
             </form>
           </article>
         </div>

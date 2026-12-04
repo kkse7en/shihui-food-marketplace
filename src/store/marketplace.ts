@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from 'vue'
-import { api, ApiError, resetCsrf } from '../api'
+import { api, ApiError, clearCsrf } from '../api'
 import type { Account, CartLine, CategoryId, FoodCategory, FoodOffer, MerchantApplication, MerchantStatus, Notification, PickupOrder, ToastMessage } from '../types'
 
 interface ServerState {
@@ -23,6 +23,7 @@ export const marketplace = reactive<ServerState & {
   cartOpen: false, authOpen: false, lastOrderId: null, loaded: false, loading: false, busy: false, error: '', connected: false,
 })
 export const cartCount = computed(() => marketplace.cart.reduce((sum, line) => sum + line.quantity, 0))
+const maxOrderLines = 30
 export const cartSubtotal = computed(() => marketplace.cart.reduce((sum, line) => sum + (marketplace.offers.find(o => o.id === line.offerId)?.price ?? 0) * line.quantity, 0))
 const currentTime = ref(Date.now())
 export function isOfferCurrent(offer: FoodOffer) { return Date.parse(`${offer.pickupDate}T${offer.pickupEnd}:00+08:00`) > currentTime.value }
@@ -49,15 +50,7 @@ function requestId() {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-const streamClientId = (() => {
-  const id = requestId()
-  try {
-    const saved = sessionStorage.getItem('shihui-stream-client-id')
-    if (saved) return saved
-    sessionStorage.setItem('shihui-stream-client-id', id)
-  } catch { /* A per-page ID still works when session storage is unavailable. */ }
-  return id
-})()
+const streamClientId = requestId()
 
 function connect() {
   stream?.close(); stream = null; marketplace.connected = false
@@ -103,6 +96,14 @@ export function initializeMarketplace(): Promise<void> {
   const ready = refreshState()
   window.setInterval(() => { if (!document.hidden) void refreshState() }, 15000)
   window.addEventListener('online', () => { void refreshState() })
+  window.addEventListener('pagehide', () => {
+    stream?.close()
+    stream = null
+    marketplace.connected = false
+  })
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !stream) connect()
+  })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshState() })
   return ready
 }
@@ -132,7 +133,7 @@ export async function signIn(username: string, password: string, role: Account['
   marketplace.busy = true
   try {
     await api('/auth/' + (displayName !== undefined ? 'register' : 'login'), 'POST', { username, password, role, ...(displayName !== undefined ? { displayName } : {}) })
-    await resetCsrf()
+    clearCsrf()
     await refreshState()
     if (marketplace.error || !marketplace.user) throw new Error('账号已验证，暂时无法加载数据，请重试')
     marketplace.authOpen = false
@@ -142,7 +143,7 @@ export async function signIn(username: string, password: string, role: Account['
 }
 export async function signOut() {
   const done = await mutate('/auth/logout', 'POST', undefined, '已退出登录')
-  if (done) { await resetCsrf(); marketplace.cartOpen = false }
+  if (done) { clearCsrf(); marketplace.cartOpen = false }
 }
 
 export async function toggleFavorite(id: string) {
@@ -160,7 +161,14 @@ export function addToCart(offer: FoodOffer, quantity = 1) {
   if (line) {
     if (line.quantity + quantity > offer.stock) { pushToast('已达到当前可预订数量', 'error'); return false }
     line.quantity += quantity
-  } else marketplace.cart.push({ offerId: offer.id, quantity })
+  } else {
+    if (marketplace.cart.length >= maxOrderLines) {
+      pushToast('每笔订单最多预订 30 种商品，请分开预订。', 'info')
+      marketplace.cartOpen = true
+      return false
+    }
+    marketplace.cart.push({ offerId: offer.id, quantity })
+  }
   pushToast('放进今日好食袋了'); return true
 }
 export function setCartQuantity(id: string, quantity: number) {
@@ -180,9 +188,17 @@ export function removeFromCart(id: string) { marketplace.cart = marketplace.cart
 export async function createOrder() {
   if (!marketplace.user) { marketplace.cartOpen = false; marketplace.authOpen = true; return null }
   if (!marketplace.cart.length) return null
+  const lines = marketplace.cart.flatMap(line => {
+    const offer = marketplace.offers.find(item => item.id === line.offerId)
+    return offer ? [{ ...line, expectedPrice: offer.price }] : []
+  })
+  if (lines.length !== marketplace.cart.length) {
+    pushToast('部分商品已结束销售，请调整购物袋后再预订。', 'error')
+    return null
+  }
   const serialized = JSON.stringify(marketplace.cart)
   if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: requestId() }
-  const result = await mutate<{ id: string }>('/orders', 'POST', { lines: marketplace.cart, requestKey: orderRequest.key }, '预订已送到小店，等商家确认。')
+  const result = await mutate<{ id: string }>('/orders', 'POST', { lines, requestKey: orderRequest.key }, '预订已送到小店，等商家确认。')
   if (result) {
     marketplace.cart = []; marketplace.cartOpen = false; marketplace.lastOrderId = result.id; orderRequest = null
   }

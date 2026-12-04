@@ -1,5 +1,6 @@
 package cn.shihui;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -36,21 +37,24 @@ class OrderService {
             user.id(),
             input.requestKey());
     if (!previous.isEmpty()) return Database.str(previous.get(0), "id");
-    Map<String, Integer> quantities = new TreeMap<>();
+    Map<String, OrderLineInput> requested = new TreeMap<>();
     for (OrderLineInput line : input.lines()) {
-      if (quantities.putIfAbsent(line.offerId(), line.quantity()) != null)
+      if (requested.putIfAbsent(line.offerId(), line) != null)
         throw new ApiException(400, "同一商品不能重复传入");
     }
     List<Map<String, Object>> offers = new ArrayList<>();
     String storeId = null;
     LocalDateTime start = null, end = null;
-    for (var line : quantities.entrySet()) {
+    for (OrderLineInput line : requested.values()) {
       Map<String, Object> offer =
-          db.one("SELECT * FROM offers WHERE id=? FOR UPDATE", line.getKey());
+          db.one("SELECT * FROM offers WHERE id=? FOR UPDATE", line.offerId());
       if (!"active".equals(offer.get("status"))
           || !Database.time(offer, "pickupEnd").isAfter(db.now())
-          || Database.number(offer, "stock") < line.getValue())
+          || Database.number(offer, "stock") < line.quantity())
         throw new ApiException(409, "商品已售罄、下架或超过取货时间，请核对购物袋");
+      if (line.expectedPrice() != null
+          && line.expectedPrice().compareTo((BigDecimal) offer.get("price")) != 0)
+        throw new ApiException(409, "商品价格已变化，请核对购物袋后再预订");
       if (storeId != null && !storeId.equals(offer.get("storeId")))
         throw new ApiException(400, "一笔订单只能预订同一家门店");
       storeId = Database.str(offer, "storeId");
@@ -85,7 +89,7 @@ class OrderService {
         code,
         input.requestKey());
     for (Map<String, Object> offer : offers) {
-      int quantity = quantities.get(offer.get("id"));
+      int quantity = requested.get(offer.get("id")).quantity();
       db.update(
           "UPDATE offers SET stock=stock-?,version=version+1 WHERE id=?",
           quantity,
