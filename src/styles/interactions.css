@@ -78,13 +78,14 @@
 }
 
 /* Profile */
-.profile-stack { max-width: 680px; margin: 0 auto; display: grid; gap: 14px; }
+.profile-stack { max-width: 680px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .profile-stack .profile-panel { margin: 0; width: 100%; }
 .profile-identity { min-height: 112px; }
 .profile-name { flex: 1; min-width: 0; }
 .profile-name h2 { font-size: var(--text-2xl); line-height: 1.2; }
 .profile-name p { display: flex; gap: 6px; margin-top: 4px; font-size: var(--text-sm); white-space: nowrap; }
 .profile-login-name { overflow: hidden; text-overflow: ellipsis; }
+.profile-login-name + span { flex: none; }
 .profile-avatar { width: 58px; overflow: hidden; }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-edit { flex: 0 0 auto; padding: 0 13px; white-space: nowrap; font-size: var(--text-sm); }
