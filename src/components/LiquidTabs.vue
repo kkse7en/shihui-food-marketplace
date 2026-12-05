@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDragSwitch } from '../composables/useDragSwitch'
 
 export interface LiquidTabOption {
@@ -25,8 +25,33 @@ function select(index: number) {
   if (option && option.value !== props.modelValue) emit('update:modelValue', option.value)
 }
 
-const drag = useDragSwitch({ track, items: buttons, active, onSelect: select, scrollable: props.scrollable })
-watch(() => props.options, () => nextTick(drag.measure))
+const drag = useDragSwitch({ track: computed(() => props.scrollable ? null : track.value), items: buttons, active, onSelect: select })
+let scrollObserver: ResizeObserver | undefined
+
+function updateEdges() {
+  const element = track.value
+  if (!props.scrollable || !element) return
+  const start = Math.min(18, Math.max(0, Math.round(element.scrollLeft)))
+  const end = Math.min(18, Math.max(0, Math.round(element.scrollWidth - element.clientWidth - element.scrollLeft)))
+  element.style.setProperty('--fade-start', `${start}px`)
+  element.style.setProperty('--fade-end', `${end}px`)
+}
+
+function measureScrollTrack() {
+  scrollObserver?.disconnect()
+  if (!props.scrollable || !track.value) return
+  scrollObserver ??= new ResizeObserver(updateEdges)
+  scrollObserver.observe(track.value)
+  for (const button of buttons()) scrollObserver.observe(button)
+  updateEdges()
+}
+
+onMounted(measureScrollTrack)
+onBeforeUnmount(() => scrollObserver?.disconnect())
+watch(() => [props.options, props.scrollable], () => {
+  measureScrollTrack()
+  drag.measure()
+}, { flush: 'post' })
 
 function onKeydown(event: KeyboardEvent, index: number) {
   const last = props.options.length - 1
@@ -54,10 +79,10 @@ function onKeydown(event: KeyboardEvent, index: number) {
     @pointerup="drag.finish"
     @pointercancel="drag.cancel"
     @lostpointercapture="drag.cancel"
-    @scroll.passive="drag.updateEdges"
+    @scroll.passive="updateEdges"
     @click.capture="drag.onClickCapture"
   >
-    <span class="switch-lens" aria-hidden="true" />
+    <span v-if="!scrollable" class="switch-lens" aria-hidden="true" />
     <button
       v-for="(option, index) in options"
       :key="option.value"

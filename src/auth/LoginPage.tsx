@@ -26,7 +26,6 @@ function AppIcon({ name, size = 20, stroke = 2, className }: { name: IconName; s
 
 export interface LoginProps {
   initialRole: Account['role']
-  adminAccount: boolean
   busy: boolean
   serviceError: string
   retry: () => void
@@ -47,7 +46,7 @@ const proofs = [
   { value: '自提', label: '到店领取' },
 ]
 
-export default function LoginPage({ initialRole, adminAccount, busy, serviceError, retry, authenticate, enterGuest, enterReview }: LoginProps) {
+export default function LoginPage({ initialRole, busy, serviceError, retry, authenticate, enterGuest, enterReview }: LoginProps) {
   const [role, setRole] = useState(initialRole)
   const [register, setRegister] = useState(false)
   const [reveal, setReveal] = useState(false)
@@ -62,7 +61,6 @@ export default function LoginPage({ initialRole, adminAccount, busy, serviceErro
   const [pickerDragging, setPickerDragging] = useState(false)
   const locked = busy || submitting
   const review = role === 'ADMIN' ? enterReview : undefined
-  const adminDemo = role === 'ADMIN' && !adminAccount && !review
   const roleIndex = Math.max(0, roles.findIndex(item => item.id === role))
 
   // 纸面是纯色：没有跟随指针的光斑，所以不需要 pointermove 监听。
@@ -70,10 +68,6 @@ export default function LoginPage({ initialRole, adminAccount, busy, serviceErro
   const title = role === 'ADMIN' ? '管理员入口' : register ? '初次见面' : '好食在等你'
   const field = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }))
   function resetMode(nextRole: Account['role'], nextRegister: boolean) {
-    if (nextRole === 'ADMIN' && !adminAccount && !enterReview) {
-      void enterGuest('ADMIN')
-      return
-    }
     setRole(nextRole); setRegister(nextRole === 'ADMIN' ? false : nextRegister)
     setForm(current => ({ ...current, password: '', confirmation: '' })); setReveal(false); setError('')
   }
@@ -161,7 +155,6 @@ export default function LoginPage({ initialRole, adminAccount, busy, serviceErro
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (locked) return
-    if (adminDemo) { await enterGuest('ADMIN'); return }
     setError('')
     if (register && form.password !== form.confirmation) { setError('两次输入的密码不一致'); return }
     setSubmitting(true)
@@ -250,7 +243,7 @@ export default function LoginPage({ initialRole, adminAccount, busy, serviceErro
                   <input id="auth-display-name" name="displayName" autoComplete="nickname" required maxLength={40} placeholder="怎么称呼你" value={form.displayName} onChange={e => field('displayName', e.target.value)} />
                 </label>
               )}
-              {!review && !adminDemo && <><label className="field-label" htmlFor="auth-username">账号
+              {!review && <><label className="field-label" htmlFor="auth-username">账号
                 <input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required pattern="[a-zA-Z0-9_]{3,32}" minLength={3} maxLength={32} placeholder={register ? '3—32 位字母、数字或下划线' : '输入你的账号'} title="3 至 32 位字母、数字或下划线" value={form.username} onChange={e => field('username', e.target.value)} />
               </label>
               <div className="field-label">
@@ -271,14 +264,14 @@ export default function LoginPage({ initialRole, adminAccount, busy, serviceErro
               <button className="button button-primary auth-submit" type="submit">
                 <span className="auth-submit-label">
                   {locked && <AppIcon name="loader" size={18} />}
-                  {locked ? '正在验证' : review || adminDemo ? '进入管理员端' : register ? `注册${roleNames[role]}账号` : '登录拾惠'}
+                  {locked ? '正在验证' : review ? '进入管理员端' : register ? `注册${roleNames[role]}账号` : '登录拾惠'}
                 </span>
                 {!locked && <AppIcon name="arrowRight" size={18} />}
               </button>
             </fieldset>
           </form>
 
-          {!register && role !== 'ADMIN' && <button type="button" className="button auth-guest" disabled={locked} onClick={() => void enterGuest(role)}>以{roleNames[role]}游客身份体验</button>}
+          {!register && !review && <button type="button" className="button auth-guest" disabled={locked} onClick={() => void enterGuest(role)}>{role === 'ADMIN' ? '游客登录' : `以${roleNames[role]}游客身份体验`}</button>}
           {register && role === 'MERCHANT' && <p className="entry-footnote">注册后完善门店资料，审核通过即可开店。</p>}
           {!register && role === 'CUSTOMER' && <p className="entry-footnote">还没有账号？<button type="button" className="auth-inline-link" onClick={() => resetMode(role, true)}>用一分钟注册</button></p>}
         </section>
