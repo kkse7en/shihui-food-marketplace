@@ -17,6 +17,8 @@ import chevronDown from '@iconify-icons/line-md/chevron-down'
 import chevronLeft from '@iconify-icons/line-md/chevron-left'
 import chevronRight from '@iconify-icons/line-md/chevron-right'
 import { defineIcon } from './define'
+import heart from '@iconify-icons/line-md/heart'
+import heartFilled from '@iconify-icons/line-md/heart-filled'
 import logOut from '@iconify-icons/line-md/log-out'
 import logIn from '@iconify-icons/line-md/log-in'
 import loader from '@iconify-icons/line-md/loading-twotone-loop'
@@ -53,9 +55,6 @@ import sliders from './custom/sliders'
 import arrowUpRight from './custom/arrow-up-right'
 
 const bell = defineIcon('<path d="M10 20a2 2 0 0 0 4 0M12 3v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 19v-1l2-2v-5a6 6 0 0 1 12 0v5l2 2v1Z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
-const heartPath = 'M20.8 5.8a5 5 0 0 0-7.1 0L12 7.5l-1.7-1.7a5 5 0 0 0-7.1 7.1l8.1 8a1 1 0 0 0 1.4 0l8.1-8a5 5 0 0 0 0-7.1Z'
-const heart = defineIcon(`<g transform="translate(12 12)"><g><animateTransform attributeName="transform" type="scale" values=".84;1.14;.96;1" keyTimes="0;.38;.68;1" dur=".48s"/><path transform="translate(-12 -12)" d="${heartPath}" fill="currentColor"/></g></g>`)
-const heartFilled = heart
 const person = defineIcon('<g fill="currentColor"><circle cx="12" cy="7" r="4"><animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 .4;0 0" keyTimes="0;.32;.72;1" dur=".46s"/></circle><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/></g>')
 
 export const icons = {

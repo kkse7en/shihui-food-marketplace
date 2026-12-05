@@ -6,14 +6,13 @@ interface DragSwitchOptions {
   items: () => HTMLElement[]
   active: () => number
   onSelect: (index: number) => void
-  scrollable?: boolean
 }
 
-export function useDragSwitch({ track, items, active, onSelect, scrollable }: DragSwitchOptions) {
+export function useDragSwitch({ track, items, active, onSelect }: DragSwitchOptions) {
   const dragging = ref(false)
   let gesture: { id: number; x: number; y: number; clientX: number; moved: boolean } | null = null
   let suppressClick = false
-  let box = { left: 0, width: 0 }
+  let trackLeft = 0
   let slots: { left: number; width: number; center: number }[] = []
   let observer: ResizeObserver | undefined
   let frame = 0
@@ -27,23 +26,13 @@ export function useDragSwitch({ track, items, active, onSelect, scrollable }: Dr
     const element = track.value
     if (!element || dragging.value) return
     const bounds = element.getBoundingClientRect()
-    box = { left: bounds.left + element.clientLeft, width: element.clientWidth }
+    trackLeft = bounds.left + element.clientLeft
     slots = items().map(item => {
       const width = item.offsetWidth
       const left = item.offsetLeft
       return { left, width, center: left + width / 2 }
     })
     settle()
-    updateEdges()
-  }
-
-  function updateEdges() {
-    const element = track.value
-    if (!scrollable || !element) return
-    const start = Math.min(18, Math.max(0, element.scrollLeft))
-    const end = Math.min(18, Math.max(0, element.scrollWidth - element.clientWidth - element.scrollLeft))
-    element.style.setProperty('--fade-start', `${start}px`)
-    element.style.setProperty('--fade-end', `${end}px`)
   }
 
   function settle(index = active()) {
@@ -52,25 +41,11 @@ export function useDragSwitch({ track, items, active, onSelect, scrollable }: Dr
   }
 
   function pointerPosition(clientX: number) {
-    return clientX - box.left + (track.value?.scrollLeft ?? 0)
+    return clientX - trackLeft
   }
 
   function draw() {
     frame = 0
-    const element = track.value
-    if (!gesture || !element || !slots.length) return
-    if (scrollable) {
-      const x = gesture.clientX - box.left
-      const edge = 28
-      if (x < edge && gesture.clientX < gesture.x && element.scrollLeft > 0) element.scrollLeft -= 10
-      else if (x > box.width - edge && gesture.clientX > gesture.x && element.scrollLeft < element.scrollWidth - element.clientWidth) element.scrollLeft += 10
-      else return paintPointer()
-      frame = requestAnimationFrame(draw)
-    }
-    paintPointer()
-  }
-
-  function paintPointer() {
     if (!gesture || !slots.length) return
     const x = pointerPosition(gesture.clientX)
     const index = slots.findIndex(slot => slot.center >= x)
@@ -158,5 +133,5 @@ export function useDragSwitch({ track, items, active, onSelect, scrollable }: Dr
   }
   onBeforeUnmount(() => { observer?.disconnect(); finishGesture() })
 
-  return { dragging, measure, updateEdges, onPointerDown, onPointerMove, finish, cancel, onClickCapture }
+  return { dragging, measure, onPointerDown, onPointerMove, finish, cancel, onClickCapture }
 }

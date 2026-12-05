@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { resolveIcon, type IconName } from './index'
 import { playIconDraw, replayIconDraw } from './motion'
@@ -46,6 +46,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => host?.removeEventListener('click', onActivate))
+watch(icon, () => playIconDraw(svgOf(root.value?.$el)), { flush: 'post' })
 
 function onPointerEnter(event: PointerEvent) {
   if (!props.replay) return
