@@ -16,14 +16,14 @@ const name = computed(() => marketplace.user?.displayName ?? (guestRole.value ==
 const avatar = computed(() => Array.from(name.value)[0])
 const identity = computed(() => activeRole.value ? roleNames[activeRole.value] : '')
 const credentialsChanged = computed(() => form.username.trim().toLowerCase() !== marketplace.user?.username || changingPassword.value)
-const links = computed<{ path: string; label: string; icon: IconName; tone: string; count?: number }[]>(() => {
+const links = computed<{ path: string; label: string; icon: IconName; count?: number }[]>(() => {
   if (activeRole.value === 'CUSTOMER') return [
-    { path: '/favorites', label: '我的收藏', icon: 'heart', tone: 'peach', count: favoriteIds.value.length },
-    { path: '/orders', label: '我的订单', icon: 'clipboardCheck', tone: 'blue', count: customerOrders.value.length },
-    { path: '/cart', label: '购物袋', icon: 'shoppingBag', tone: 'green', count: cartCount.value },
+    { path: '/favorites', label: '我的收藏', icon: 'heart', count: favoriteIds.value.length },
+    { path: '/orders', label: '我的订单', icon: 'clipboardCheck', count: customerOrders.value.length },
+    { path: '/cart', label: '购物袋', icon: 'shoppingBag', count: cartCount.value },
   ]
-  if (activeRole.value === 'MERCHANT') return [{ path: '/seller', label: '商家工作台', icon: 'store', tone: 'green' }]
-  return [{ path: '/admin', label: '平台管理', icon: 'shieldCheck', tone: 'green' }]
+  if (activeRole.value === 'MERCHANT') return [{ path: '/seller', label: '商家工作台', icon: 'store' }]
+  return [{ path: '/admin', label: '平台管理', icon: 'shieldCheck' }]
 })
 
 let avatarRequest = 0
@@ -119,14 +119,14 @@ async function leave() {
 
       <nav class="profile-links" aria-label="常用功能" v-reveal>
         <RouterLink v-for="item in links" :key="item.path" :to="item.path" class="profile-row">
-          <span class="profile-row-icon" :data-tone="item.tone"><AppIcon :name="item.icon" :size="19" replay /></span>
+          <span class="profile-row-icon"><AppIcon :name="item.icon" :size="19" replay /></span>
           <strong>{{ item.label }}</strong>
           <span v-if="item.count" class="profile-row-count">{{ item.count }}</span>
           <AppIcon name="chevronRight" :size="16" />
         </RouterLink>
       </nav>
       <button type="button" class="profile-row profile-signout" :disabled="marketplace.busy" @click="leave">
-        <span class="profile-row-icon" data-tone="peach"><AppIcon name="logOut" :size="18" /></span>
+        <span class="profile-row-icon"><AppIcon name="logOut" :size="18" /></span>
         <strong>{{ guestRole === 'ADMIN' ? '退出演示' : guestRole ? '退出游客模式' : '退出登录' }}</strong>
         <AppIcon name="chevronRight" :size="16" />
       </button>

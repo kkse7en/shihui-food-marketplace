@@ -54,6 +54,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
     @pointerup="drag.finish"
     @pointercancel="drag.cancel"
     @lostpointercapture="drag.cancel"
+    @scroll.passive="drag.updateEdges"
     @click.capture="drag.onClickCapture"
   >
     <span class="switch-lens" aria-hidden="true" />
