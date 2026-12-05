@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon from './icons/AppIcon.vue'
+import brandMark from './assets/shihui-mark.svg?no-inline'
 import NotificationDialog from './components/NotificationDialog.vue'
 import { useDragSwitch } from './composables/useDragSwitch'
 import { activeRole, cartCount, guestRole, marketplace, unreadCount, refreshState } from './store/marketplace'
@@ -53,7 +54,7 @@ watch(() => [marketplace.loaded, activeRole.value, marketplace.authOpen] as cons
   <div v-else class="site-frame" :data-page="route.name">
     <header class="site-header">
       <RouterLink class="brand-lockup" :to="home" aria-label="拾惠首页">
-        <img class="brand-mark" src="/favicon.svg" width="42" height="42" alt="" />
+        <img class="brand-mark" :src="brandMark" width="42" height="42" alt="" />
         <span class="brand-type"><strong>拾惠</strong></span>
       </RouterLink>
       <nav

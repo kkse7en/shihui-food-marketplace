@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from '@iconify/react'
+import brandMark from '../assets/shihui-mark.svg?no-inline'
 import type { Account } from '../types'
 import { roleNames } from '../auth'
 import { resolveIcon, type IconName } from '../icons'
@@ -191,7 +192,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
         {/* 右：表单。视觉克制，所有注意力给输入框与主按钮。 */}
         <section className="auth-panel">
           <a className="auth-brand-row" href="/login" aria-label="拾惠登录">
-            <img className="brand-mark" src="/favicon.svg" width="38" height="38" alt="" />
+            <img className="brand-mark" src={brandMark} width="38" height="38" alt="" />
             <span className="brand-type"><strong>拾惠</strong><small>每日余量好食</small></span>
           </a>
 
