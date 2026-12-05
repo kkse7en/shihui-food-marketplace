@@ -37,7 +37,7 @@ const dockDrag = useDragSwitch({
   items: () => [...(dockEl.value?.querySelectorAll<HTMLElement>('a[data-dock]') ?? [])],
 })
 watch(() => [marketplace.loaded, activeRole.value, marketplace.authOpen] as const, async () => {
-  if (!marketplace.loaded) return
+  if (!marketplace.loaded || !route.matched.length) return
   if (!activeRole.value || marketplace.authOpen) {
     notificationsOpen.value = false; marketplace.authOpen = false
     if (route.name !== 'login') await router.replace({ name: 'login', query: { next: route.fullPath } })
@@ -48,7 +48,7 @@ watch(() => [marketplace.loaded, activeRole.value, marketplace.authOpen] as cons
 </script>
 
 <template>
-  <RouterView v-if="route.name === 'login'" />
+  <RouterView v-if="route.name === 'login'" :key="route.fullPath" />
   <div v-else-if="!activeRole" class="session-loading" role="status"><AppIcon name="loader" :size="22" /><span>正在连接拾惠</span></div>
   <div v-else class="site-frame" :data-page="route.name">
     <header class="site-header">
