@@ -573,37 +573,18 @@ input, select, textarea { font-size: var(--text-base); }
    Drawer & modal surfaces
    -------------------------------------------------------------------------- */
 
-.drawer-backdrop, .modal-backdrop {
+.modal-backdrop {
   position: fixed;
   z-index: 70;
   inset: 0;
   padding: 20px;
   display: flex;
-  justify-content: flex-end;
   /* 遮罩与全站墨色同源：中性近黑，一层平涂。不做模糊 ——
      弹层本身是实心白纸，背后再糊一层只会多出一块材质。 */
   background: rgba(20, 20, 20, .34);
 }
 .modal-backdrop { z-index: 75; align-items: center; justify-content: center; overflow-y: auto; }
 
-.cart-drawer {
-  width: min(460px, 100%);
-  height: 100%;
-  padding: 18px 20px 0;
-  border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: var(--r-xl) 0 0 var(--r-xl);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: -20px 0 60px -20px rgba(20, 20, 20, .4);
-}
-.drawer-header { min-height: 56px; display: flex; align-items: center; gap: 10px; }
-.drawer-header > div { flex: 1; }
-.drawer-header h2 { margin: 2px 0 0; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-black); letter-spacing: var(--tracking-tight); }
-.drawer-header h2 span { margin-left: 6px; color: var(--muted); font-family: var(--font-display); font-size: var(--text-md); font-weight: var(--weight-semibold); }
-.drawer-rule { height: 1px; flex: 0 0 auto; margin: 12px 0; background: var(--line); }
 
 .detail-sheet {
   position: relative;
@@ -673,17 +654,6 @@ input, select, textarea { font-size: var(--text-base); }
    Motion system
    -------------------------------------------------------------------------- */
 
-html.reveal-ready [data-reveal] {
-  opacity: 0;
-  translate: 0 var(--rise-lg);
-  filter: blur(var(--blur-md));
-  transition:
-    opacity var(--t-enter) var(--ease-out),
-    translate var(--t-enter) var(--ease-out),
-    filter var(--t-enter) var(--ease-out);
-  transition-delay: calc(var(--reveal-delay, 0) * var(--stagger));
-}
-html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter: none; }
 
 /* 3D 倾斜已废弃：所有卡片的反馈只有一层纯平面悬浮（见各组件 :hover）。 */
 
@@ -692,6 +662,40 @@ html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter
 .page-leave-active { transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in), filter var(--t-exit) var(--ease-in); }
 .page-enter-from { opacity: 0; transform: translateY(var(--rise-sm)); filter: blur(var(--blur-sm)); }
 .page-leave-to { opacity: 0; transform: translateY(calc(var(--rise-sm) * -.6)); filter: blur(var(--blur-sm)); }
+
+.cart-page-panel, .profile-panel {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 28px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+.cart-page-panel .cart-lines { overflow: visible; }
+.cart-page-panel .cart-footer { margin-top: 12px; padding-bottom: 0; }
+.auth-guest { width: 100%; margin-top: 12px; border-color: var(--line); }
+.profile-identity { display: flex; gap: 14px; align-items: center; }
+.profile-identity h2, .profile-identity p { margin: 0; overflow-wrap: anywhere; }
+.profile-identity p { color: var(--muted); }
+.profile-avatar {
+  flex: 0 0 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--leaf-ink);
+  background: var(--leaf);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+}
+.profile-form { display: grid; gap: 14px; margin-top: 24px; }
+.profile-form > .button { justify-self: start; }
+.profile-signout { margin-top: 22px; }
+.guest-banner { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; margin-bottom: 14px; background: var(--page-tint); border-radius: var(--r-md); }
+.dock-icon { display: grid; place-items: center; position: relative; }
+.nav-count { min-width: 16px; min-height: 16px; padding: 1px 4px; border-radius: 20px; background: var(--ink); color: var(--surface); margin-left: 4px; font-size: 10px; line-height: 14px; text-align: center; }
+.dock-icon .nav-count { position: absolute; left: 9px; top: -5px; }
 
 .menu-enter-active { transition: opacity var(--t-fast) var(--ease-soft), transform var(--t-mid) var(--ease-spring); }
 .menu-leave-active { transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in); }
@@ -704,12 +708,6 @@ html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter
 .overlay-leave-active { transition: opacity var(--t-exit) var(--ease-in); }
 .overlay-enter-from, .overlay-leave-to { opacity: 0; }
 
-.drawer-enter-active .cart-drawer { transition: transform var(--t-drag) var(--ease-spring); }
-.drawer-leave-active .cart-drawer { transition: transform var(--t-exit) var(--ease-in); }
-.drawer-enter-from .cart-drawer, .drawer-leave-to .cart-drawer { transform: translateX(102%); }
-.drawer-enter-active { transition: opacity var(--t-mid) var(--ease-out); }
-.drawer-leave-active { transition: opacity var(--t-exit) var(--ease-in); }
-.drawer-enter-from, .drawer-leave-to { opacity: 0; }
 
 /* --------------------------------------------------------------------------
    Responsive base
@@ -741,8 +739,7 @@ html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter
   .header-tools { gap: 0; }
   .header-tools .header-icon-button, .menu-toggle { min-width: 42px; min-height: 42px; }
 
-  .drawer-backdrop, .modal-backdrop { padding: 0; align-items: flex-end; }
-  .cart-drawer { width: 100%; height: min(92dvh, 780px); padding: 14px 16px 0; border: 0; border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: 0 -20px 60px -20px rgba(20, 20, 20, .4); }
+  .modal-backdrop { padding: 0; align-items: flex-end; }
   .detail-sheet { width: 100%; max-height: 92dvh; border-radius: var(--r-xl) var(--r-xl) 0 0; grid-template-columns: 1fr; }
   .detail-photo { min-height: 230px; max-height: 34dvh; }
   .detail-content { padding: 20px 18px 24px; }
@@ -771,7 +768,7 @@ html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter
     box-shadow: var(--shadow-3);
   }
   .bottom-navigation a, .bottom-navigation > button {
-    min-width: 0;
+    min-width: 44px;
     max-width: 132px;
     min-height: 52px;
     padding: 4px 6px;
@@ -805,5 +802,4 @@ html.reveal-ready [data-reveal].is-revealed { opacity: 1; translate: 0 0; filter
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
-  html.reveal-ready [data-reveal] { opacity: 1; translate: 0 0; filter: none; }
 }

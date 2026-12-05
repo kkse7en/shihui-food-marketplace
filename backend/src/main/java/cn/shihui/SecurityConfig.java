@@ -57,7 +57,8 @@ class SecurityConfig {
     return http.authorizeHttpRequests(a -> a
             .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
             .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf", "/api/state").permitAll()
-            .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/admin-review").permitAll()
+            .requestMatchers(HttpMethod.PUT, "/api/auth/profile").authenticated()
             .requestMatchers("/api/admin/**").hasRole("ADMIN")
             .requestMatchers("/api/seller/**", "/api/applications").hasRole("MERCHANT")
             .requestMatchers("/api/favorites/**").hasRole("CUSTOMER")

@@ -5,17 +5,17 @@ import AppIcon from '../icons/AppIcon.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
 import LiquidTabs from '../components/LiquidTabs.vue'
-import { addToCart, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
+import { addToCart, favoriteIds, guestRole, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
 import type { FoodOffer } from '../types'
 
 const tab = ref<'all' | 'available' | 'unavailable'>('all')
 const searchText = ref('')
 const selectedOffer = ref<FoodOffer | null>(null)
 const quantity = ref(1)
-const savedOffers = computed(() => marketplace.offers.filter(offer => marketplace.favorites.includes(offer.id)))
+const savedOffers = computed(() => marketplace.offers.filter(offer => favoriteIds.value.includes(offer.id)))
 const canReserve = (offer: FoodOffer) => offer.status === 'active' && isOfferCurrent(offer) && offer.stock > 0
 const availableCount = computed(() => savedOffers.value.filter(canReserve).length)
-const unavailableIds = computed(() => marketplace.favorites.filter(id => !savedOffers.value.some(offer => offer.id === id)))
+const unavailableIds = computed(() => favoriteIds.value.filter(id => !savedOffers.value.some(offer => offer.id === id)))
 const visibleOffers = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase()
   return savedOffers.value.filter(offer => {
@@ -35,9 +35,9 @@ watch(() => marketplace.offers, () => {
 })
 
 const tabOptions = computed(() => [
-  { value: 'all', label: '全部', count: marketplace.favorites.length },
+  { value: 'all', label: '全部', count: favoriteIds.value.length },
   { value: 'available', label: '可预订', count: availableCount.value },
-  { value: 'unavailable', label: '暂不可订', count: marketplace.favorites.length - availableCount.value },
+  { value: 'unavailable', label: '暂不可订', count: favoriteIds.value.length - availableCount.value },
 ])
 function setTab(value: string) { tab.value = value as 'all' | 'available' | 'unavailable' }
 
@@ -50,18 +50,18 @@ function addFromDetails(value: number) {
 <template>
   <div class="page-shell favorites-page">
     <header class="favorites-masthead">
-      <div class="favorites-heading"><span class="favorites-emblem"><AppIcon name="heart" :size="28" :stroke="1.6" /></span><div><h1><span class="marker-word">我的收藏</span><span v-if="marketplace.user" class="favorites-total">{{ marketplace.favorites.length }}</span></h1></div></div>
+      <div class="favorites-heading"><span class="favorites-emblem"><AppIcon name="heart" :size="28" :stroke="1.6" /></span><div><h1><span class="marker-word">我的收藏</span><span class="favorites-total">{{ favoriteIds.length }}</span></h1></div></div>
       <RouterLink to="/" class="button button-paper">去逛逛 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </header>
 
-    <section v-if="!marketplace.user" class="favorites-empty" aria-label="登录查看收藏">
+    <section v-if="!marketplace.user && !guestRole" class="favorites-empty" aria-label="登录查看收藏">
       <span class="favorites-empty-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
       <h2>登录后查看收藏</h2>
       <button type="button" class="button button-primary" @click="marketplace.authOpen = true">登录 / 注册</button>
     </section>
 
     <template v-else>
-      <div v-if="marketplace.favorites.length" class="favorites-toolbar">
+      <div v-if="favoriteIds.length" class="favorites-toolbar">
         <LiquidTabs :model-value="tab" :options="tabOptions" aria-label="筛选收藏" @update:model-value="setTab" />
         <label class="search-box favorites-search"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" placeholder="搜索收藏" aria-label="搜索收藏" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除收藏搜索" @click="searchText = ''"><AppIcon name="close" :size="16" replay /></button></label>
       </div>
@@ -71,8 +71,8 @@ function addFromDetails(value: number) {
       </div>
       <section v-else class="favorites-empty">
         <span class="favorites-empty-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
-        <h2>{{ marketplace.favorites.length ? '没有找到对应的收藏' : '还没有收藏的好食' }}</h2>
-        <button v-if="marketplace.favorites.length" class="button button-paper" type="button" @click="tab = 'all'; searchText = ''">查看全部收藏</button>
+        <h2>{{ favoriteIds.length ? '没有找到对应的收藏' : '还没有收藏的好食' }}</h2>
+        <button v-if="favoriteIds.length" class="button button-paper" type="button" @click="tab = 'all'; searchText = ''">查看全部收藏</button>
         <RouterLink v-else to="/" class="button button-primary">去逛今日好食 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
       </section>
     </template>

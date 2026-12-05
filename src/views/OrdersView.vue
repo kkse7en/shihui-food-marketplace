@@ -3,9 +3,8 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '../icons/AppIcon.vue'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
-import AccessGate from '../components/AccessGate.vue'
 import LiquidTabs from '../components/LiquidTabs.vue'
-import { marketplace, customerOrders, updateOrderStatus, pushToast } from '../store/marketplace'
+import { marketplace, customerOrders, guestRole, updateOrderStatus, pushToast } from '../store/marketplace'
 import { formatDateTime, formatPickupDate } from '../utils/format'
 import type { OrderStatus, PickupOrder } from '../types'
 
@@ -68,8 +67,7 @@ function cancelOrder(order: PickupOrder) {
 </script>
 
 <template>
-  <AccessGate v-if="!marketplace.user" />
-  <div v-else class="page-shell orders-page">
+  <div class="page-shell orders-page">
     <section class="page-masthead">
       <div>
         <h1><span class="marker-word">我的订单</span><span class="masthead-count">{{ customerOrders.length.toString().padStart(2, '0') }}</span></h1>
@@ -115,8 +113,8 @@ function cancelOrder(order: PickupOrder) {
     <section v-else class="empty-state order-empty">
       <div class="empty-art"><div class="empty-bag"><AppIcon name="shoppingBag" :size="34" /></div><span class="empty-star">✳</span></div>
 
-      <h2>{{ customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
-      <RouterLink class="button button-primary" to="/"><span>去发现今日好食</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
+      <h2>{{ guestRole ? '登录后可查看你的订单' : customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
+      <RouterLink class="button button-primary" :to="guestRole ? '/login?next=/orders' : '/'"><span>{{ guestRole ? '登录拾惠' : '去发现今日好食' }}</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
   </div>
 </template>

@@ -13,15 +13,32 @@ interface ServerState {
   categories: FoodCategory[]
   notifications: Notification[]
   user: Account | null
+  reviewSession: boolean
 }
 export const marketplace = reactive<ServerState & {
-  cart: CartLine[]; toasts: ToastMessage[]; cartOpen: boolean; authOpen: boolean;
+  cart: CartLine[]; toasts: ToastMessage[]; authOpen: boolean;
   lastOrderId: string | null; loaded: boolean; loading: boolean; busy: boolean; error: string; connected: boolean
 }>({
   offers: [], favorites: [], orders: [], application: null, applications: [], merchantStatus: 'none',
-  storeId: null, categories: [], notifications: [], user: null, cart: [], toasts: [],
-  cartOpen: false, authOpen: false, lastOrderId: null, loaded: false, loading: false, busy: false, error: '', connected: false,
+  storeId: null, categories: [], notifications: [], user: null, reviewSession: false, cart: [], toasts: [],
+  authOpen: false, lastOrderId: null, loaded: false, loading: false, busy: false, error: '', connected: false,
 })
+type GuestRole = Exclude<Account['role'], 'ADMIN'>
+const savedGuestRole = sessionStorage.getItem('shihui-guest')
+export const guestRole = ref<GuestRole | null>(savedGuestRole === 'CUSTOMER' || savedGuestRole === 'MERCHANT' ? savedGuestRole : null)
+const guestFavorites = ref<string[]>([])
+export const activeRole = computed(() => marketplace.user?.role ?? guestRole.value)
+export const favoriteIds = computed(() => guestRole.value === 'CUSTOMER' ? guestFavorites.value : marketplace.favorites)
+
+export function setGuestRole(role: GuestRole | null) {
+  if (guestRole.value === role) return
+  guestRole.value = role
+  marketplace.cart = []
+  guestFavorites.value = []
+  if (role) sessionStorage.setItem('shihui-guest', role)
+  else sessionStorage.removeItem('shihui-guest')
+}
+
 export const cartCount = computed(() => marketplace.cart.reduce((sum, line) => sum + line.quantity, 0))
 const maxOrderLines = 30
 export const cartSubtotal = computed(() => marketplace.cart.reduce((sum, line) => sum + (marketplace.offers.find(o => o.id === line.offerId)?.price ?? 0) * line.quantity, 0))
@@ -77,7 +94,12 @@ export function refreshState(): Promise<void> {
           if (fresh.length) pushToast(fresh[0]!.title, 'info')
         }
         Object.assign(marketplace, state, { loaded: true, loading: false, error: '' })
-        if (!sameUser && oldUser) { marketplace.cart = []; marketplace.cartOpen = false; marketplace.lastOrderId = null; marketplace.toasts = []; orderRequest = null }
+        if (state.user && guestRole.value) {
+          const guestCart = guestRole.value === 'CUSTOMER' && state.user.role === 'CUSTOMER' ? marketplace.cart : []
+          setGuestRole(null)
+          marketplace.cart = guestCart
+        }
+        if (!sameUser && oldUser) { marketplace.cart = []; marketplace.lastOrderId = null; marketplace.toasts = []; orderRequest = null }
         const nextUser = state.user?.id ?? null
         if (nextUser !== sessionUser) { sessionUser = nextUser; connect() }
       } catch (error) {
@@ -109,6 +131,7 @@ export function initializeMarketplace(): Promise<void> {
 }
 
 async function mutate<T>(path: string, method: string, body: unknown, message: string): Promise<T | null> {
+  if (guestRole.value) { marketplace.authOpen = true; return null }
   if (marketplace.busy) return null
   marketplace.busy = true
   try {
@@ -119,7 +142,7 @@ async function mutate<T>(path: string, method: string, body: unknown, message: s
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       stream?.close(); stream = null; sessionUser = null
-      Object.assign(marketplace, { user: null, orders: [], favorites: [], notifications: [], application: null, applications: [], storeId: null, merchantStatus: 'none', cart: [], cartOpen: false, connected: false, authOpen: true })
+      Object.assign(marketplace, { user: null, orders: [], favorites: [], notifications: [], application: null, applications: [], storeId: null, merchantStatus: 'none', cart: [], connected: false, authOpen: true })
       orderRequest = null
     }
     pushToast(error instanceof Error ? error.message : '操作失败，请重试', 'error')
@@ -128,11 +151,11 @@ async function mutate<T>(path: string, method: string, body: unknown, message: s
   } finally { marketplace.busy = false }
 }
 
-export async function signIn(username: string, password: string, role: Account['role'], displayName?: string) {
+async function authenticate(path: string, body: unknown) {
   if (marketplace.busy) return { ok: false, message: '正在提交，请稍候' }
   marketplace.busy = true
   try {
-    await api('/auth/' + (displayName !== undefined ? 'register' : 'login'), 'POST', { username, password, role, ...(displayName !== undefined ? { displayName } : {}) })
+    await api(path, 'POST', body)
     clearCsrf()
     await refreshState()
     if (marketplace.error || !marketplace.user) throw new Error('账号已验证，暂时无法加载数据，请重试')
@@ -141,12 +164,28 @@ export async function signIn(username: string, password: string, role: Account['
   } catch (error) { return { ok: false, message: error instanceof Error ? error.message : '登录失败，请重试' } }
   finally { marketplace.busy = false }
 }
+export function signIn(username: string, password: string, role: Account['role'], displayName?: string) {
+  return authenticate(displayName === undefined ? '/auth/login' : '/auth/register', { username, password, role, displayName })
+}
+export function signInForReview(token: string) {
+  return authenticate('/auth/admin-review', { token })
+}
+export async function saveProfile(profile: { username: string; displayName: string; currentPassword?: string; newPassword?: string }) {
+  return !!await mutate('/auth/profile', 'PUT', profile, '账号资料已保存')
+}
 export async function signOut() {
+  if (guestRole.value) { setGuestRole(null); return }
   const done = await mutate('/auth/logout', 'POST', undefined, '已退出登录')
-  if (done) { clearCsrf(); marketplace.cartOpen = false }
+  if (done) clearCsrf()
 }
 
 export async function toggleFavorite(id: string) {
+  if (guestRole.value === 'CUSTOMER') {
+    guestFavorites.value = guestFavorites.value.includes(id)
+      ? guestFavorites.value.filter(item => item !== id)
+      : [...guestFavorites.value, id]
+    return
+  }
   if (!marketplace.user) { marketplace.authOpen = true; return }
   const exists = marketplace.favorites.includes(id)
   await mutate(`/favorites/${id}`, exists ? 'DELETE' : 'PUT', undefined, exists ? '已取消收藏' : '已收藏这份好食')
@@ -155,7 +194,7 @@ export async function toggleFavorite(id: string) {
 export function addToCart(offer: FoodOffer, quantity = 1) {
   if (!Number.isInteger(quantity) || quantity < 1 || offer.status !== 'active' || !isOfferCurrent(offer) || offer.stock < quantity) { pushToast('这份余量已售罄或不在可售时间内', 'error'); return false }
   if (marketplace.cart.some(l => marketplace.offers.find(o => o.id === l.offerId)?.storeId !== offer.storeId)) {
-    pushToast('一次结算一家小店，请先完成或清空当前袋子。', 'info'); marketplace.cartOpen = true; return false
+    pushToast('一次结算一家小店，请先完成或清空当前袋子。', 'info'); return false
   }
   const line = marketplace.cart.find(l => l.offerId === offer.id)
   if (line) {
@@ -164,7 +203,6 @@ export function addToCart(offer: FoodOffer, quantity = 1) {
   } else {
     if (marketplace.cart.length >= maxOrderLines) {
       pushToast('每笔订单最多预订 30 种商品，请分开预订。', 'info')
-      marketplace.cartOpen = true
       return false
     }
     marketplace.cart.push({ offerId: offer.id, quantity })
@@ -186,7 +224,7 @@ export function setCartQuantity(id: string, quantity: number) {
 }
 export function removeFromCart(id: string) { marketplace.cart = marketplace.cart.filter(l => l.offerId !== id) }
 export async function createOrder() {
-  if (!marketplace.user) { marketplace.cartOpen = false; marketplace.authOpen = true; return null }
+  if (!marketplace.user) { marketplace.authOpen = true; return null }
   if (!marketplace.cart.length) return null
   const lines = marketplace.cart.flatMap(line => {
     const offer = marketplace.offers.find(item => item.id === line.offerId)
@@ -200,7 +238,7 @@ export async function createOrder() {
   if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: requestId() }
   const result = await mutate<{ id: string }>('/orders', 'POST', { lines, requestKey: orderRequest.key }, '预订已送到小店，等商家确认。')
   if (result) {
-    marketplace.cart = []; marketplace.cartOpen = false; marketplace.lastOrderId = result.id; orderRequest = null
+    marketplace.cart = []; marketplace.lastOrderId = result.id; orderRequest = null
   }
   return result
 }
