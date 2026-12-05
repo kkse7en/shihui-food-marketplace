@@ -173,7 +173,7 @@ function rejectOrder(order: PickupOrder) {
         </form>
 
         <div v-if="storeOffers.length" class="seller-offer-list">
-          <article v-for="offer in storeOffers" :key="offer.id" class="seller-offer-row">
+          <article v-for="offer in storeOffers" :key="offer.id" class="seller-offer-row" v-reveal>
             <div v-if="editingId !== offer.id" class="seller-offer-summary">
               <div class="seller-product-monogram">{{ offer.name.slice(0, 1) }}</div>
               <div class="seller-product-copy"><div><strong>{{ offer.name }}</strong><span class="offer-state" :class="`offer-state-${offer.status}`">{{ !isOfferCurrent(offer) ? '已结束' : offer.status === 'active' ? (offer.stock ? '在售' : '已售罄') : offer.status === 'hidden' ? '已下架' : '草稿' }}</span></div><small><span>{{ marketplace.categories.find((item) => item.id === offer.categoryId)?.name ?? '其他' }} · {{ offer.unit }}</span><span>{{ formatPickupDate(offer.pickupDate) }}</span><span>{{ offer.pickupStart }}—{{ offer.pickupEnd }}</span></small></div>
@@ -203,7 +203,7 @@ function rejectOrder(order: PickupOrder) {
       <section class="seller-work-section seller-orders-section">
         <header class="section-heading seller-section-heading"><div><h2>到店订单 <span class="catalog-count">{{ storeOrders.length.toString().padStart(2, '0') }}</span></h2></div><LiquidTabs :model-value="orderScope" :options="orderScopeOptions" aria-label="筛选到店订单" @update:model-value="setOrderScope" /></header>
         <div v-if="visibleOrders.length" class="merchant-order-list">
-          <article v-for="order in visibleOrders" :key="order.id" class="merchant-order-card">
+          <article v-for="order in visibleOrders" :key="order.id" class="merchant-order-card" v-reveal>
             <header><div><span class="order-number">{{ order.id }}</span><small>{{ formatDateTime(order.createdAt) }}</small></div><span class="status-label" :class="`status-${order.status}`"><i />{{ order.status === 'pending' ? '待确认' : order.status === 'ready' ? '待取货' : order.status === 'completed' ? '已完成' : order.status === 'rejected' ? '已婉拒' : order.status === 'cancelled' ? '已取消' : '已逾期' }}</span></header>
             <div class="merchant-order-lines"><div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`"><strong>{{ line.name }}</strong><span>×{{ line.quantity }} · ¥{{ (line.price * line.quantity).toFixed(2) }}</span></div></div>
             <footer v-if="order.status === 'pending'" class="merchant-order-actions"><span><strong>¥{{ order.lines.reduce((sum, line) => sum + line.price * line.quantity, 0).toFixed(2) }}</strong> · 顾客到店付款</span><div><button class="text-action danger-action" type="button" @click="rejectOrder(order)">婉拒</button><button class="button button-primary" :disabled="marketplace.busy" type="button" @click="updateOrderStatus(order.id, 'ready')"><AppIcon name="confirm" :size="15" /> 接单并发送取货码</button></div></footer>

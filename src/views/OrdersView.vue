@@ -78,7 +78,7 @@ function cancelOrder(order: PickupOrder) {
     <LiquidTabs class="orders-tabs" :model-value="filter" :options="filterOptions" aria-label="订单状态筛选" @update:model-value="setFilter" />
 
     <section v-if="visibleOrders.length" class="order-list" aria-label="订单列表">
-      <article v-for="order in visibleOrders" :key="order.id" class="order-card" :class="`order-${order.status}`">
+      <article v-for="order in visibleOrders" :key="order.id" class="order-card" v-reveal :class="`order-${order.status}`">
         <header class="order-card-head">
           <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ formatDateTime(order.createdAt) }}</small></div></div>
           <span class="status-label" :class="`status-${order.status}`"><i />{{ labels[order.status] }}</span>

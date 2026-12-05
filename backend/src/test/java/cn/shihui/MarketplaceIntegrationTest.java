@@ -7,10 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -187,6 +190,38 @@ class MarketplaceIntegrationTest {
             .content("{\"username\":\"updated_customer\",\"password\":\"ChangedPass2026!\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(customer.id()));
+  }
+
+  @Test
+  void avatarCanBeSavedKeptAndClearedWithoutChangingCredentials() throws Exception {
+    MockHttpSession session = login("customer");
+    var image = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(160, 160, BufferedImage.TYPE_INT_RGB), "jpeg", image);
+    String avatar = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(image.toByteArray());
+    Map<String, String> profile = new HashMap<>(Map.of("username", "customer", "displayName", "头像测试"));
+
+    profile.put("avatar", "data:image/jpeg;base64,AA==");
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(profile)))
+        .andExpect(status().isBadRequest());
+
+    profile.put("avatar", avatar);
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(profile)))
+        .andExpect(status().isOk());
+    assertThat(state(session).path("user").path("avatar").asText()).isEqualTo(avatar);
+
+    profile.remove("avatar");
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(profile)))
+        .andExpect(status().isOk());
+    assertThat(state(login("customer")).path("user").path("avatar").asText()).isEqualTo(avatar);
+
+    profile.put("avatar", "");
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(profile)))
+        .andExpect(status().isOk());
+    assertThat(state(session).path("user").path("avatar").isNull()).isTrue();
   }
 
   @Test

@@ -14,7 +14,8 @@ const route = useRoute()
 const router = useRouter()
 let root: Root | undefined
 const reviewToken = /^#review=([a-f0-9]{64})$/.exec(route.hash)?.[1]
-const initialRole: Account['role'] = route.query.next === '/seller' ? 'MERCHANT' : reviewToken || route.query.next === '/admin' ? 'ADMIN' : 'CUSTOMER'
+const adminAccount = route.query.admin === 'account' && !reviewToken
+const initialRole: Account['role'] = reviewToken || adminAccount || route.query.next === '/admin' ? 'ADMIN' : route.query.next === '/seller' ? 'MERCHANT' : 'CUSTOMER'
 async function authenticate(username: string, password: string, role: Account['role'], displayName?: string) {
   const result = await signIn(username, password, role, displayName)
   if (!result.ok || !marketplace.user) return result
@@ -30,14 +31,14 @@ async function enterReview() {
   if (result.ok) await router.replace('/admin')
   return result
 }
-async function enterGuest(role: 'CUSTOMER' | 'MERCHANT') {
+async function enterGuest(role: Account['role']) {
   setGuestRole(role)
   marketplace.authOpen = false
   await router.replace(roleHome(role))
 }
 function render() {
   root?.render(createElement(LoginPage, {
-    initialRole, busy: marketplace.busy, serviceError: marketplace.error,
+    initialRole, adminAccount, busy: marketplace.busy, serviceError: marketplace.error,
     retry: () => { void refreshState() }, authenticate, enterGuest,
     enterReview: reviewToken ? enterReview : undefined,
   }))

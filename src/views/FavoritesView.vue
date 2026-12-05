@@ -5,7 +5,7 @@ import AppIcon from '../icons/AppIcon.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
 import LiquidTabs from '../components/LiquidTabs.vue'
-import { addToCart, favoriteIds, guestRole, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
+import { favoriteIds, guestRole, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
 import type { FoodOffer } from '../types'
 
 const tab = ref<'all' | 'available' | 'unavailable'>('all')
@@ -42,9 +42,6 @@ const tabOptions = computed(() => [
 function setTab(value: string) { tab.value = value as 'all' | 'available' | 'unavailable' }
 
 function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.value = 1 }
-function addFromDetails(value: number) {
-  if (selectedOffer.value && addToCart(selectedOffer.value, value)) selectedOffer.value = null
-}
 </script>
 
 <template>
@@ -66,7 +63,7 @@ function addFromDetails(value: number) {
         <label class="search-box favorites-search"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" placeholder="搜索收藏" aria-label="搜索收藏" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除收藏搜索" @click="searchText = ''"><AppIcon name="close" :size="16" replay /></button></label>
       </div>
       <div v-if="hasResults" class="favorites-list">
-        <OfferCard v-for="offer in visibleOffers" :key="offer.id" :offer="offer" favorite layout="saved" @favorite="toggleFavorite" @details="showDetails" @add="addToCart" />
+        <OfferCard v-for="offer in visibleOffers" :key="offer.id" :offer="offer" favorite layout="saved" @favorite="toggleFavorite" @details="showDetails" />
         <article v-for="id in visibleUnavailableIds" :key="id" class="archived-favorite"><span class="archived-favorite-icon"><AppIcon name="heart" :size="24" :stroke="1.4" /></span><div><h3>已结束销售</h3></div><button type="button" class="favorite-toggle is-favorite" aria-label="取消已结束商品的收藏" :disabled="marketplace.busy" @click="toggleFavorite(id)"><AppIcon name="heartFilled" :size="19" replay /></button></article>
       </div>
       <section v-else class="favorites-empty">
@@ -76,6 +73,6 @@ function addFromDetails(value: number) {
         <RouterLink v-else to="/" class="button button-primary">去逛今日好食 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
       </section>
     </template>
-    <OfferDetailsDialog :offer="selectedOffer" :quantity="quantity" @close="selectedOffer = null" @increment="quantity = Math.min(selectedOffer?.stock ?? 1, quantity + 1)" @decrement="quantity = Math.max(1, quantity - 1)" @add="addFromDetails" />
+    <OfferDetailsDialog :offer="selectedOffer" :quantity="quantity" @close="selectedOffer = null" @increment="quantity = Math.min(selectedOffer?.stock ?? 1, quantity + 1)" @decrement="quantity = Math.max(1, quantity - 1)" />
   </div>
 </template>

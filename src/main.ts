@@ -16,6 +16,8 @@ import './styles/icons.css'
 import './styles/storefront.css'
 import './styles/auth.css'
 import './styles/marks.css'
+import './styles/interactions.css'
+import { reveal } from './reveal'
 import { activeRole, initializeMarketplace, marketplace } from './store/marketplace'
 const AuthView = () => import('./views/AuthView.vue')
 import { roleHome } from './auth'
@@ -51,5 +53,6 @@ router.afterEach((to) => {
 })
 
 const app = createApp(App)
+app.directive('reveal', reveal)
 app.use(router)
 app.mount('#app')

@@ -22,7 +22,8 @@ record ProfileInput(
     @NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,32}") String username,
     @NotBlank @Size(max = 40) String displayName,
     @Size(max = 72) String currentPassword,
-    @Size(min = 8, max = 72) String newPassword) {}
+    @Size(min = 8, max = 72) String newPassword,
+    @Size(max = 40000) String avatar) {}
 
 record CategoryInput(
     @NotBlank @Size(max = 18) String name, @NotBlank @Size(max = 60) String description) {}

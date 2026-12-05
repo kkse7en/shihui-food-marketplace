@@ -86,6 +86,7 @@ export interface Account {
   username: string
   displayName: string
   role: 'CUSTOMER' | 'MERCHANT' | 'ADMIN'
+  avatar?: string | null
 }
 
 export interface Notification {

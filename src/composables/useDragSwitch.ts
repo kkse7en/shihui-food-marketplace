@@ -1,90 +1,152 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Ref } from 'vue'
 
-/**
- * 按住横向滑动切换相邻标签。零依赖，和 LiquidTabs 共用同一套手感：
- * 8px 起拖阈值、轴向优先、按落点最近的项吸附、松手后抑制误触的 click。
- *
- * 与 LiquidTabs 的区别：这里不画透镜，只负责"手势 → 目标项"。
- * 用在导航条这种项目宽度不等、且要跳路由的地方。
- */
-export interface DragSwitchOptions {
-  /** 当前可拖拽的项，按视觉顺序 */
+interface DragSwitchOptions {
+  track: Ref<HTMLElement | null>
   items: () => HTMLElement[]
-  /** 落点命中的项下标 */
+  active: () => number
   onSelect: (index: number) => void
-  threshold?: number
+  scrollable?: boolean
 }
 
-export function useDragSwitch({ items, onSelect, threshold = 8 }: DragSwitchOptions) {
+export function useDragSwitch({ track, items, active, onSelect, scrollable }: DragSwitchOptions) {
   const dragging = ref(false)
-
-  let gesture: { id: number; startX: number; startY: number; axis: 'none' | 'x' | 'y'; dragging: boolean } | null = null
+  let gesture: { id: number; x: number; y: number; clientX: number; moved: boolean } | null = null
   let suppressClick = false
+  let box = { left: 0, width: 0 }
+  let slots: { left: number; width: number; center: number }[] = []
+  let observer: ResizeObserver | undefined
+  let frame = 0
 
-  /** 指针横向位置 → 最近的项下标（按每项中心距离，兼容不等宽） */
-  function indexAt(clientX: number) {
-    const list = items()
-    if (!list.length) return -1
-    let best = -1
-    let bestDistance = Infinity
-    list.forEach((element, index) => {
-      const box = element.getBoundingClientRect()
-      const distance = Math.abs(clientX - (box.left + box.width / 2))
-      if (distance < bestDistance) { bestDistance = distance; best = index }
-    })
-    return best
+  function paint(left: number, width: number) {
+    track.value?.style.setProperty('--lens-x', `${left}px`)
+    track.value?.style.setProperty('--lens-width', String(width))
   }
 
-  function release() {
-    gesture = null
-    dragging.value = false
+  function measure() {
+    const element = track.value
+    if (!element || dragging.value) return
+    const bounds = element.getBoundingClientRect()
+    box = { left: bounds.left + element.clientLeft, width: element.clientWidth }
+    slots = items().map(item => {
+      const width = item.offsetWidth
+      const left = item.offsetLeft
+      return { left, width, center: left + width / 2 }
+    })
+    settle()
+  }
+
+  function settle(index = active()) {
+    const slot = slots[index]
+    paint(slot?.left ?? 0, slot?.width ?? 0)
+  }
+
+  function pointerPosition(clientX: number) {
+    return clientX - box.left + (track.value?.scrollLeft ?? 0)
+  }
+
+  function draw() {
+    frame = 0
+    const element = track.value
+    if (!gesture || !element || !slots.length) return
+    if (scrollable) {
+      const x = gesture.clientX - box.left
+      const edge = 28
+      if (x < edge && gesture.clientX < gesture.x && element.scrollLeft > 0) element.scrollLeft -= 10
+      else if (x > box.width - edge && gesture.clientX > gesture.x && element.scrollLeft < element.scrollWidth - element.clientWidth) element.scrollLeft += 10
+      else return paintPointer()
+      frame = requestAnimationFrame(draw)
+    }
+    paintPointer()
+  }
+
+  function paintPointer() {
+    if (!gesture || !slots.length) return
+    const x = pointerPosition(gesture.clientX)
+    const index = slots.findIndex(slot => slot.center >= x)
+    const right = slots[index < 0 ? slots.length - 1 : index]!
+    const left = slots[index < 0 ? slots.length - 1 : Math.max(0, index - 1)]!
+    const span = right.center - left.center
+    const t = span ? (x - left.center) / span : 0
+    const center = span ? x : right.center + Math.max(-24, Math.min(24, (x - right.center) * .23))
+    const width = (left.width * (1 - t) + right.width * t) * (1 + .16 * Math.sin(t * Math.PI))
+    paint(center - width / 2, width)
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return
-    if (!event.isPrimary) return
+    if (!event.isPrimary || event.button !== 0) return
+    if (gesture) finishGesture()
+    measure()
+    if (!slots.length) return
     suppressClick = false
-    gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, axis: 'none', dragging: false }
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, clientX: event.clientX, moved: false }
   }
 
   function onPointerMove(event: PointerEvent) {
-    const current = gesture
-    if (!current || current.id !== event.pointerId) return
-    const dx = event.clientX - current.startX
-    const dy = event.clientY - current.startY
-    if (current.axis === 'none') {
-      if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return
-      // 纵向是页面滚动，不抢
-      current.axis = Math.abs(dy) > Math.abs(dx) * 1.2 ? 'y' : 'x'
-      if (current.axis === 'y') { release(); return }
-      current.dragging = true
+    if (!gesture || gesture.id !== event.pointerId) return
+    if (event.pointerType === 'mouse' && !event.buttons) { cancel(event); return }
+    const dx = Math.abs(event.clientX - gesture.x)
+    const dy = Math.abs(event.clientY - gesture.y)
+    if (!gesture.moved) {
+      if (dx < 8 && dy < 8) return
+      if (dy > dx) { cancel(event); return }
+      gesture.moved = true
       dragging.value = true
-      ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
+      track.value?.setPointerCapture(event.pointerId)
     }
-    if (current.axis !== 'x') return
-    // 拖拽期间不做落点预高亮 —— 只有松手才切换
+    gesture.clientX = event.clientX
+    if (!frame) frame = requestAnimationFrame(draw)
+  }
+
+  function finishGesture() {
+    const id = gesture?.id
+    gesture = null
+    if (id !== undefined && track.value?.hasPointerCapture(id)) track.value.releasePointerCapture(id)
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
+    dragging.value = false
   }
 
   function finish(event: PointerEvent) {
-    const current = gesture
-    if (!current || current.id !== event.pointerId) return
-    const wasDragging = current.dragging
-    const target = wasDragging ? indexAt(event.clientX) : -1
-    release()
-    if (!wasDragging) return
+    if (!gesture || gesture.id !== event.pointerId) return
+    const moved = gesture.moved
+    finishGesture()
+    if (!moved) return
     suppressClick = true
-    window.setTimeout(() => { suppressClick = false }, 0)
-    if (target >= 0) onSelect(target)
+    const x = pointerPosition(event.clientX)
+    const index = slots.reduce((nearest, slot, i) =>
+      Math.abs(x - slot.center) < Math.abs(x - (slots[nearest]?.center ?? Infinity)) ? i : nearest, 0)
+    if (slots[index]) onSelect(index)
+    settle(index)
   }
 
-  /** 挂在容器上：拖拽结束后拦掉紧随其后的 click，避免"拖一下顺便点了链接" */
+  function cancel(event: PointerEvent) {
+    if (event.type === 'lostpointercapture' && event.target !== track.value) return
+    if (!gesture || gesture.id !== event.pointerId) return
+    finishGesture()
+    settle()
+  }
+
   function onClickCapture(event: MouseEvent) {
-    if (!suppressClick) return
-    event.preventDefault()
-    event.stopPropagation()
+    if (suppressClick && event.detail) {
+      suppressClick = false
+      event.preventDefault()
+      event.stopPropagation()
+    }
   }
 
-  onBeforeUnmount(release)
+  watch(active, () => nextTick(measure))
+  onMounted(() => {
+    observer = new ResizeObserver(measure)
+    observeTrack()
+  })
+  watch(track, observeTrack, { flush: 'post' })
+  function observeTrack() {
+    observer?.disconnect()
+    if (track.value) observer?.observe(track.value)
+    measure()
+  }
+  onBeforeUnmount(() => { observer?.disconnect(); finishGesture() })
 
-  return { dragging, onPointerDown, onPointerMove, finish, onClickCapture }
+  return { dragging, measure, onPointerDown, onPointerMove, finish, cancel, onClickCapture }
 }
