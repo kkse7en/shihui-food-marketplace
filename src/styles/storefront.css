@@ -1061,7 +1061,7 @@
 }
 .liquid-tab.active .liquid-tab-count { color: var(--leaf-ink); background: var(--leaf); }
 .liquid-tabs.is-stretch { width: 100%; }
-.liquid-tabs.is-stretch .liquid-tab { flex: 1; padding: 0 10px; }
+.liquid-tabs.is-stretch .liquid-tab { flex: 1; min-width: 0; padding: 0 10px; }
 
 
 
@@ -1099,6 +1099,8 @@
   .catalog-section { padding: 8px 0 44px; }
   .catalog-intro { min-height: 0; flex-direction: column; align-items: stretch; gap: 14px; }
   .catalog-search-wrap { width: 100%; }
+  /* Prevent Safari from zooming the page when an input receives focus. */
+  .catalog-section :is(.search-box input, .price-filter input, .select-filter select) { font-size: max(16px, 1rem); }
   .catalog-controls { margin: 12px 0 18px; gap: 10px; }
   .catalog-tools .sort-filter { display: none; }
   .filter-trigger { min-height: 40px; padding: 0 14px; font-size: var(--text-sm); }
@@ -1155,8 +1157,8 @@
   .seller-page .page-masthead h1, .admin-page .page-masthead h1 { font-size: var(--text-h3); }
   .orders-page .page-masthead::before, .seller-page .page-masthead::before, .admin-page .page-masthead::before, .favorites-masthead::before { display: none; }
   .orders-page .liquid-tabs { margin: 20px 0 14px; padding: 4px; }
-  .orders-page .liquid-tab { gap: 3px; padding: 0 3px; font-size: var(--text-2xs); }
-  .orders-page .liquid-tab-count { min-width: 17px; height: 17px; padding: 0 4px; font-size: var(--text-2xs); }
+  .orders-page .liquid-tab { min-height: 44px; gap: 3px; padding: 0 3px; font-size: var(--text-2xs); }
+  .orders-page .liquid-tab-count { min-width: 17px; height: 17px; padding: 0 3px; font-size: var(--text-2xs); }
   .order-card { border-radius: var(--r-md); }
   .order-card-head { padding: 14px 16px; align-items: start; }
   .order-card-main { padding: 16px; grid-template-columns: 1fr; gap: 16px; }
@@ -1201,6 +1203,7 @@
 }
 
 @media (max-width: 370px) {
+  .orders-page .liquid-tab { flex-direction: column; }
   .hero-section { padding: 24px 18px 8px; }
   .hero-copy h1 { font-size: var(--text-3xl); }
   .hero-illustration { height: 180px; }

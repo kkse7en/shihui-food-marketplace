@@ -32,6 +32,7 @@ const offers = computed(() => {
     if (query && !`${offer.name} ${offer.storeName} ${offer.description}`.toLocaleLowerCase().includes(query)) return false
     if (pickupSlot.value === 'before19' && offer.pickupStart >= '19:00') return false
     if (pickupSlot.value === 'after19' && offer.pickupEnd <= '19:00') return false
+    if (pickupSlot.value === 'after21' && offer.pickupEnd <= '21:00') return false
     return true
   })
   if (sortOrder.value === 'price-asc') return [...result].sort((a, b) => a.price - b.price)
@@ -53,6 +54,10 @@ watch(() => marketplace.offers, () => {
 function showDetails(offer: FoodOffer) {
   selectedOffer.value = offer
   detailQuantity.value = 1
+}
+
+function finishSearch(event: KeyboardEvent) {
+  if (!event.isComposing && event.currentTarget instanceof HTMLInputElement) event.currentTarget.blur()
 }
 
 function resetFilters() {
@@ -83,7 +88,7 @@ function resetFilters() {
       <div class="catalog-intro">
         <h2 id="catalog-heading">{{ categoryId ? marketplace.categories.find(item => item.id === categoryId)?.name : '今日好食' }}<span class="catalog-count">{{ offers.length }}</span></h2>
         <div class="catalog-search-wrap">
-          <label class="search-box"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" placeholder="搜一搜小店、好食" aria-label="搜索小店或商品" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除搜索" @click="searchText = ''"><AppIcon name="close" :size="15" replay /></button></label>
+          <label class="search-box"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" enterkeyhint="search" placeholder="搜一搜小店、好食" aria-label="搜索小店或商品" @keydown.enter="finishSearch" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除搜索" @click="searchText = ''"><AppIcon name="close" :size="15" replay /></button></label>
         </div>
       </div>
 
@@ -101,7 +106,7 @@ function resetFilters() {
       <Transition name="filter">
         <div v-if="filtersOpen" class="filter-panel">
           <div class="price-filter"><label for="min-price">¥</label><input id="min-price" v-model="minPrice" aria-label="最低价格" type="number" min="0" step="1" placeholder="最低" /><span>—</span><input v-model="maxPrice" aria-label="最高价格" type="number" min="0" step="1" placeholder="最高" /><label for="min-price">元</label></div>
-          <label class="select-filter"><AppIcon name="clock" :size="15" /><select v-model="pickupSlot" aria-label="筛选取货时段"><option value="any">任意取货时段</option><option value="before19">19 点前可取</option><option value="after19">19 点后可取</option></select><AppIcon name="chevronDown" :size="14" /></label>
+          <label class="select-filter"><AppIcon name="clock" :size="15" /><select v-model="pickupSlot" aria-label="筛选取货时段"><option value="any">任意取货时段</option><option value="before19">19 点前可取</option><option value="after19">19 点后可取</option><option value="after21">21 点后可取</option></select><AppIcon name="chevronDown" :size="14" /></label>
           <label class="stock-filter"><input v-model="inStockOnly" type="checkbox" /><span class="fake-checkbox"><AppIcon name="confirm" :size="12" /></span><span>只看有货</span></label>
           <button v-if="activeFilters" class="clear-filter" type="button" @click="resetFilters">清除 <AppIcon name="close" :size="13" replay /></button>
         </div>

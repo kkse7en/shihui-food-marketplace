@@ -28,7 +28,7 @@ export function useDragSwitch({ track, items, active, onSelect }: DragSwitchOpti
     const bounds = element.getBoundingClientRect()
     trackLeft = bounds.left + element.clientLeft
     slots = items().map(item => {
-      const width = item.offsetWidth
+      const width = Number.parseFloat(getComputedStyle(item).width) || item.offsetWidth
       const left = item.offsetLeft
       return { left, width, center: left + width / 2 }
     })

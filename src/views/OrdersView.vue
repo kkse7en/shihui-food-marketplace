@@ -75,7 +75,7 @@ function cancelOrder(order: PickupOrder) {
       <RouterLink class="button button-primary" to="/"><span>继续逛好食</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
 
-    <LiquidTabs class="orders-tabs" :model-value="filter" :options="filterOptions" aria-label="订单状态筛选" @update:model-value="setFilter" />
+    <LiquidTabs class="orders-tabs" :model-value="filter" :options="filterOptions" aria-label="订单状态筛选" stretch @update:model-value="setFilter" />
 
     <section v-if="visibleOrders.length" class="order-list" aria-label="订单列表">
       <article v-for="order in visibleOrders" :key="order.id" class="order-card" v-reveal :class="`order-${order.status}`">
