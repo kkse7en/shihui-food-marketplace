@@ -494,7 +494,6 @@ input, select, textarea { font-size: var(--text-base); }
   clip-path: inset(50%);
 }
 
-.tiny-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--leaf-deep); }
 
 .bottom-navigation { display: none; }
 

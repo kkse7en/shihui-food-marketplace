@@ -2,6 +2,7 @@ package cn.shihui;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -172,6 +173,13 @@ class ApiController {
   Map<String, String> createOrder(
       @Valid @RequestBody OrderInput input, HttpServletRequest request) {
     return Map.of("id", orders.create(auth.require(request), input));
+  }
+
+  @PostMapping("/orders/checkout")
+  @PreAuthorize("hasRole('CUSTOMER')")
+  Map<String, List<String>> checkout(
+      @Valid @RequestBody OrderInput input, HttpServletRequest request) {
+    return Map.of("ids", orders.checkout(auth.require(request), input));
   }
 
   @PutMapping("/orders/{id}/status")

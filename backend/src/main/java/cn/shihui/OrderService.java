@@ -12,6 +12,27 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 class OrderService {
+  private record ReservationLine(
+      Map<String, Object> offer, String storeId, LocalDateTime start, LocalDateTime end, int quantity) {}
+
+  private static final class PickupGroup {
+    private final String storeId;
+    private final LocalDateTime end;
+    private LocalDateTime start;
+    private final List<ReservationLine> lines = new ArrayList<>();
+
+    PickupGroup(ReservationLine line) {
+      storeId = line.storeId();
+      end = line.end();
+      start = line.start();
+    }
+
+    void add(ReservationLine line) {
+      lines.add(line);
+      if (line.start().isAfter(start)) start = line.start();
+    }
+  }
+
   private final Database db;
   private final EventHub hub;
   private final ManagementService management;
@@ -28,23 +49,51 @@ class OrderService {
 
   @Transactional
   public String create(AuthService.Actor user, OrderInput input) {
-    if (!user.role().equals("CUSTOMER")) throw new ApiException(403, "请使用顾客账号预订好食");
-    // Serialize retries from the same account, then lock products in a stable order.
-    db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
+    lockCustomer(user);
     List<Map<String, Object>> previous =
         db.rows(
             "SELECT id FROM pickup_orders WHERE user_id=? AND request_key=?",
             user.id(),
             input.requestKey());
     if (!previous.isEmpty()) return Database.str(previous.get(0), "id");
+    List<ReservationLine> lines = lockOffers(input);
+    if (lines.stream().map(ReservationLine::storeId).distinct().count() > 1)
+      throw new ApiException(400, "一笔订单只能预订同一家门店");
+    List<PickupGroup> groups = groupByPickup(lines);
+    if (groups.size() != 1) throw new ApiException(400, "商品的取货时段不重合，请分开预订");
+    String id = createPickupOrder(user, groups.get(0), input.requestKey(), null);
+    hub.changed();
+    return id;
+  }
+
+  @Transactional
+  public List<String> checkout(AuthService.Actor user, OrderInput input) {
+    lockCustomer(user);
+    List<String> previous = db.rows(
+            "SELECT id FROM pickup_orders WHERE user_id=? AND checkout_key=? ORDER BY id",
+            user.id(), input.requestKey()).stream()
+        .map(row -> Database.str(row, "id")).toList();
+    if (!previous.isEmpty()) return previous;
+    List<String> ids = new ArrayList<>();
+    for (PickupGroup group : groupByPickup(lockOffers(input))) {
+      ids.add(createPickupOrder(user, group, db.id(), input.requestKey()));
+    }
+    hub.changed();
+    return ids.stream().sorted().toList();
+  }
+
+  private void lockCustomer(AuthService.Actor user) {
+    if (!user.role().equals("CUSTOMER")) throw new ApiException(403, "请使用顾客账号预订好食");
+    db.one("SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
+  }
+
+  private List<ReservationLine> lockOffers(OrderInput input) {
     Map<String, OrderLineInput> requested = new TreeMap<>();
     for (OrderLineInput line : input.lines()) {
       if (requested.putIfAbsent(line.offerId(), line) != null)
         throw new ApiException(400, "同一商品不能重复传入");
     }
-    List<Map<String, Object>> offers = new ArrayList<>();
-    String storeId = null;
-    LocalDateTime start = null, end = null;
+    List<ReservationLine> offers = new ArrayList<>();
     for (OrderLineInput line : requested.values()) {
       Map<String, Object> offer =
           db.one("SELECT * FROM offers WHERE id=? FOR UPDATE", line.offerId());
@@ -55,17 +104,31 @@ class OrderService {
       if (line.expectedPrice() != null
           && line.expectedPrice().compareTo((BigDecimal) offer.get("price")) != 0)
         throw new ApiException(409, "商品价格已变化，请核对购物袋后再预订");
-      if (storeId != null && !storeId.equals(offer.get("storeId")))
-        throw new ApiException(400, "一笔订单只能预订同一家门店");
-      storeId = Database.str(offer, "storeId");
-      LocalDateTime a = Database.time(offer, "pickupStart"), b = Database.time(offer, "pickupEnd");
-      start = start == null || a.isAfter(start) ? a : start;
-      end = end == null || b.isBefore(end) ? b : end;
-      offers.add(offer);
+      offers.add(new ReservationLine(offer, Database.str(offer, "storeId"),
+          Database.time(offer, "pickupStart"), Database.time(offer, "pickupEnd"), line.quantity()));
     }
-    if (start == null || end == null || !end.isAfter(start))
-      throw new ApiException(400, "商品的取货时段不重合，请分开预订");
-    Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", storeId);
+    return offers;
+  }
+
+  private List<PickupGroup> groupByPickup(List<ReservationLine> lines) {
+    List<PickupGroup> groups = new ArrayList<>();
+    Map<String, PickupGroup> latestByStore = new HashMap<>();
+    // Each group's earliest cutoff defines whether a later-ending line can join it.
+    for (ReservationLine line : lines.stream().sorted(Comparator.comparing(ReservationLine::end)).toList()) {
+      PickupGroup group = latestByStore.get(line.storeId());
+      if (group == null || !line.start().isBefore(group.end)) {
+        group = new PickupGroup(line);
+        groups.add(group);
+        latestByStore.put(line.storeId(), group);
+      }
+      group.add(line);
+    }
+    return groups;
+  }
+
+  private String createPickupOrder(
+      AuthService.Actor user, PickupGroup group, String requestKey, String checkoutKey) {
+    Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", group.storeId);
     if (user.id().equals(store.get("ownerId"))) throw new ApiException(400, "不能预订自己门店的商品");
     String phone =
         Database.str(
@@ -75,21 +138,23 @@ class OrderService {
     String code = String.format("%06d", random.nextInt(1_000_000));
     db.update(
         "INSERT INTO"
-            + " pickup_orders(id,user_id,store_id,store_name,address,store_phone,pickup_start,pickup_end,created_at,status,pickup_code,request_key)"
-            + " VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)",
+            + " pickup_orders(id,user_id,store_id,store_name,address,store_phone,pickup_start,pickup_end,created_at,status,pickup_code,request_key,checkout_key)"
+            + " VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?)",
         id,
         user.id(),
-        storeId,
+        group.storeId,
         store.get("name"),
         store.get("address"),
         phone,
-        start,
-        end,
+        group.start,
+        group.end,
         db.now(),
         code,
-        input.requestKey());
-    for (Map<String, Object> offer : offers) {
-      int quantity = requested.get(offer.get("id")).quantity();
+        requestKey,
+        checkoutKey);
+    for (ReservationLine line : group.lines) {
+      Map<String, Object> offer = line.offer();
+      int quantity = line.quantity();
       db.update(
           "UPDATE offers SET stock=stock-?,version=version+1 WHERE id=?",
           quantity,
@@ -110,10 +175,9 @@ class OrderService {
     management.notifyUser(
         Database.str(store, "ownerId"),
         "收到新的预订",
-        user.displayName() + " 预订了 " + offers.size() + " 款好食，请及时确认",
+        user.displayName() + " 预订了 " + group.lines.size() + " 款好食，请及时确认",
         "/seller");
     management.notifyUser(user.id(), "预订已提交", store.get("name") + " 将为你确认余量", "/orders");
-    hub.changed();
     return id;
   }
 

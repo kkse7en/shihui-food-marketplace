@@ -62,7 +62,7 @@ class SecurityConfig {
             .requestMatchers("/api/admin/**").hasRole("ADMIN")
             .requestMatchers("/api/seller/**", "/api/applications").hasRole("MERCHANT")
             .requestMatchers("/api/favorites/**").hasRole("CUSTOMER")
-            .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("CUSTOMER")
+            .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/checkout").hasRole("CUSTOMER")
             .requestMatchers(HttpMethod.POST, "/api/orders/*/verify").hasRole("MERCHANT")
             .requestMatchers(HttpMethod.PUT, "/api/orders/*/status").hasAnyRole("CUSTOMER", "MERCHANT")
             .requestMatchers("/api/events", "/api/auth/logout", "/api/notifications/read").authenticated()

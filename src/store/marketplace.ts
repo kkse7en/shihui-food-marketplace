@@ -43,7 +43,6 @@ export function setGuestRole(role: Account['role'] | null) {
 
 export const cartCount = computed(() => marketplace.cart.reduce((sum, line) => sum + line.quantity, 0))
 const maxOrderLines = 30
-export const cartSubtotal = computed(() => marketplace.cart.reduce((sum, line) => sum + (marketplace.offers.find(o => o.id === line.offerId)?.price ?? 0) * line.quantity, 0))
 const currentTime = ref(Date.now())
 export function isOfferCurrent(offer: FoodOffer) { return Date.parse(`${offer.pickupDate}T${offer.pickupEnd}:00+08:00`) > currentTime.value }
 export const availableOffers = computed(() => marketplace.offers.filter(o => o.status === 'active' && o.stock > 0 && isOfferCurrent(o)))
@@ -194,17 +193,15 @@ export async function toggleFavorite(id: string) {
 }
 
 export function addToCart(offer: FoodOffer, quantity = 1) {
+  if (marketplace.busy) return false
   if (!Number.isInteger(quantity) || quantity < 1 || offer.status !== 'active' || !isOfferCurrent(offer) || offer.stock < quantity) { pushToast('这份余量已售罄或不在可售时间内', 'error'); return false }
-  if (marketplace.cart.some(l => marketplace.offers.find(o => o.id === l.offerId)?.storeId !== offer.storeId)) {
-    pushToast('一次结算一家小店，请先完成或清空当前袋子。', 'info'); return false
-  }
   const line = marketplace.cart.find(l => l.offerId === offer.id)
   if (line) {
     if (line.quantity + quantity > offer.stock) { pushToast('已达到当前可预订数量', 'error'); return false }
     line.quantity += quantity
   } else {
     if (marketplace.cart.length >= maxOrderLines) {
-      pushToast('每笔订单最多预订 30 种商品，请分开预订。', 'info')
+      pushToast('购物袋最多放 30 种商品，请先提交或移除部分商品。', 'info')
       return false
     }
     marketplace.cart.push({ offerId: offer.id, quantity })
@@ -212,6 +209,7 @@ export function addToCart(offer: FoodOffer, quantity = 1) {
   return true
 }
 export function setCartQuantity(id: string, quantity: number) {
+  if (marketplace.busy) return
   const line = marketplace.cart.find(item => item.offerId === id)
   if (!line || !Number.isInteger(quantity)) return
   if (quantity < 1) { removeFromCart(id); return }
@@ -224,23 +222,32 @@ export function setCartQuantity(id: string, quantity: number) {
   }
   line.quantity = quantity
 }
-export function removeFromCart(id: string) { marketplace.cart = marketplace.cart.filter(l => l.offerId !== id) }
-export async function createOrder() {
-  if (!marketplace.user) { marketplace.authOpen = true; return null }
-  if (!marketplace.cart.length) return null
-  const lines = marketplace.cart.flatMap(line => {
+export function removeFromCart(id: string) {
+  if (!marketplace.busy) marketplace.cart = marketplace.cart.filter(line => line.offerId !== id)
+}
+export async function createOrder(offerIds: string[]) {
+  const user = marketplace.user
+  if (!user) { marketplace.authOpen = true; return null }
+  if (marketplace.busy) return null
+  const selected = new Set(offerIds)
+  const cartLines = marketplace.cart.filter(line => selected.has(line.offerId))
+  if (!cartLines.length) return null
+  const lines = cartLines.flatMap(line => {
     const offer = marketplace.offers.find(item => item.id === line.offerId)
     return offer ? [{ ...line, expectedPrice: offer.price }] : []
   })
-  if (lines.length !== marketplace.cart.length) {
+  if (lines.length !== cartLines.length) {
     pushToast('部分商品已结束销售，请调整购物袋后再预订。', 'error')
     return null
   }
-  const serialized = JSON.stringify(marketplace.cart)
+  const serialized = JSON.stringify(cartLines)
   if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: requestId() }
-  const result = await mutate<{ id: string }>('/orders', 'POST', { lines, requestKey: orderRequest.key }, '预订已送到小店，等商家确认。')
-  if (result) {
-    marketplace.cart = []; marketplace.lastOrderId = result.id; orderRequest = null
+  const result = await mutate<{ ids: string[] }>('/orders/checkout', 'POST', { lines, requestKey: orderRequest.key }, '')
+  if (result && marketplace.user?.id === user.id) {
+    marketplace.cart = marketplace.cart.filter(line => !selected.has(line.offerId))
+    marketplace.lastOrderId = result.ids[0] ?? null
+    orderRequest = null
+    pushToast(result.ids.length > 1 ? `已提交 ${result.ids.length} 笔预订，等待商家确认` : '预订已送到小店，等商家确认。')
   }
   return result
 }

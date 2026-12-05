@@ -712,6 +712,47 @@ class MarketplaceIntegrationTest {
   }
 
   @Test
+  void checkoutSplitsByStoreAndPickupWindowAndCanBeRetried() throws Exception {
+    db.update("UPDATE offers SET pickup_start=?,pickup_end=? WHERE id='offer-milk'",
+        LocalDateTime.parse("2026-10-23T18:00"), LocalDateTime.parse("2026-10-23T23:00"));
+    db.update("UPDATE offers SET store_id=? WHERE id='offer-milk'", "demo-store-3");
+    List<OrderLineInput> lines = List.of(
+        new OrderLineInput("offer-bread-set", 1),
+        new OrderLineInput("offer-carrots", 1),
+        new OrderLineInput("offer-tomatoes", 2),
+        new OrderLineInput("offer-milk", 1));
+    OrderInput input = new OrderInput(lines, UUID.randomUUID().toString());
+    MockHttpSession buyer = login("customer");
+    String path = "/api/orders/checkout";
+    byte[] payload = json.writeValueAsBytes(input);
+    String first = mvc.perform(post(path).session(buyer).with(csrf())
+            .contentType("application/json").content(payload))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.ids.length()").value(3))
+        .andReturn().getResponse().getContentAsString();
+    mvc.perform(post(path).session(buyer).with(csrf())
+            .contentType("application/json").content(payload))
+        .andExpect(status().isOk()).andExpect(content().json(first));
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isEqualTo(3);
+    assertThat(db.count("SELECT COUNT(*) FROM order_lines")).isEqualTo(4);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-tomatoes'")).isEqualTo(5);
+    assertThat(query.orders(merchant)).hasSize(1);
+    assertThat(db.count("SELECT COUNT(*) FROM notifications WHERE user_id=?",
+        "demo-merchant-3")).isEqualTo(2);
+  }
+
+  @Test
+  void checkoutKeepsAllInventoryWhenAnItemAtAnotherStoreIsUnavailable() {
+    db.update("UPDATE offers SET stock=0 WHERE id='offer-tomatoes'");
+    OrderInput input = new OrderInput(
+        List.of(new OrderLineInput("offer-bread-set", 1), new OrderLineInput("offer-tomatoes", 1)),
+        UUID.randomUUID().toString());
+    assertThatThrownBy(() -> orders.checkout(customer, input)).isInstanceOf(ApiException.class);
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(3);
+    assertThat(db.count("SELECT COUNT(*) FROM pickup_orders")).isZero();
+    assertThat(db.count("SELECT COUNT(*) FROM notifications")).isZero();
+  }
+
+  @Test
   void expiryRestoresOnlyStockThatCanStillBeSold() {
     db.update(
         "UPDATE offers SET pickup_end=? WHERE id='offer-carrots'",
