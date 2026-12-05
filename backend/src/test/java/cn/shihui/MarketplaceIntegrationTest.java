@@ -22,10 +22,14 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+  "app.admin-review-token=" + MarketplaceIntegrationTest.REVIEW_TOKEN,
+  "app.admin-review-expires=1792670400"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class MarketplaceIntegrationTest {
+  static final String REVIEW_TOKEN = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
   @Autowired MockMvc mvc;
   @Autowired AuthService authForTests;
   @Autowired ObjectMapper json;
@@ -140,6 +144,49 @@ class MarketplaceIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString());
+  }
+
+  @Test
+  void reviewLinkGrantsTemporaryAdminAccessWithoutAccountChanges() throws Exception {
+    mvc.perform(post("/api/auth/admin-review").with(csrf()).contentType("application/json")
+            .content(json.writeValueAsBytes(Map.of("token", "f".repeat(64)))))
+        .andExpect(status().isForbidden());
+    MockHttpSession session = (MockHttpSession) mvc.perform(
+            post("/api/auth/admin-review").with(csrf()).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("token", REVIEW_TOKEN))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.role").value("ADMIN"))
+        .andReturn().getRequest().getSession(false);
+    assertThat(state(session).path("reviewSession").asBoolean()).isTrue();
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content("{\"username\":\"admin\",\"displayName\":\"课程验收\"}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/admin/categories").session(session).with(csrf()).contentType("application/json")
+            .content("{\"name\":\"课程演示\",\"description\":\"课程验收分类\"}"))
+        .andExpect(status().isOk());
+    clock.instant = clock.instant.plusSeconds(7201);
+    assertThat(state(session).path("user").isNull()).isTrue();
+  }
+
+  @Test
+  void accountChangesRequireCurrentPasswordAndKeepUserId() throws Exception {
+    MockHttpSession session = login("customer");
+    String profile = """
+        {"username":"updated_customer","displayName":"新用户名",
+         "currentPassword":"%s","newPassword":"ChangedPass2026!"}
+        """;
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(profile.formatted("WrongPass2026!")))
+        .andExpect(status().isBadRequest());
+    mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
+            .content(profile.formatted("TestPass2026!")))
+        .andExpect(status().isOk());
+    assertThat(state(session).path("user").path("id").asText()).isEqualTo(customer.id());
+    assertThat(state(session).path("user").path("displayName").asText()).isEqualTo("新用户名");
+    mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+            .content("{\"username\":\"updated_customer\",\"password\":\"ChangedPass2026!\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(customer.id()));
   }
 
   @Test

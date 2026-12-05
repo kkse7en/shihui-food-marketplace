@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '../icons/AppIcon.vue'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
 import HeroIllustration from '../components/HeroIllustration.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
-import { useDragSwitch } from '../composables/useDragSwitch'
-import { addToCart, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
+import { addToCart, favoriteIds, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
 import type { CategoryId, FoodOffer } from '../types'
 
 const categoryId = ref<CategoryId | ''>('')
@@ -41,13 +40,7 @@ const offers = computed(() => {
 })
 const activeFilters = computed(() => Number(!!categoryId.value) + Number(!!searchText.value) + Number(!!minPrice.value) + Number(!!maxPrice.value) + Number(pickupSlot.value !== 'any'))
 
-/* 品类是连排标签：按住横向滑动即可切换，拖拽期间不预高亮，只有松手才选中。 */
-const chipsEl = ref<HTMLElement | null>(null)
 const chipItems = computed(() => [{ id: '' as CategoryId | '', name: '全部' }, ...marketplace.categories])
-const chipDrag = useDragSwitch({
-  items: () => [...(chipsEl.value?.querySelectorAll<HTMLElement>('.category-chip') ?? [])],
-  onSelect: (i) => { const target = chipItems.value[i]; if (target) setCategory(target.id === categoryId.value ? '' : target.id, false) },
-})
 
 watch(() => marketplace.offers, () => {
   if (!selectedOffer.value) return
@@ -56,10 +49,8 @@ watch(() => marketplace.offers, () => {
   detailQuantity.value = Math.max(1, Math.min(detailQuantity.value, current?.stock ?? 1))
 })
 
-function setCategory(id: CategoryId | '', scroll = true) {
+function setCategory(id: CategoryId | '') {
   categoryId.value = categoryId.value === id ? '' : id
-  if (!scroll) return
-  nextTick(() => document.querySelector('#offer-catalog')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }))
 }
 
 function showDetails(offer: FoodOffer) {
@@ -86,36 +77,29 @@ function resetFilters() {
 <template>
   <div class="home-page">
     <section class="hero-section">
-      <div class="hero-copy" data-reveal>
+      <div class="hero-copy">
         <h1>把今天的<span class="marker-word marker-leaf">好味道</span><br />带回家<span class="hero-period">。</span></h1>
         <div class="hero-actions">
           <a class="button button-primary" href="#offer-catalog"><span>逛今日好食</span><AppIcon name="arrowRight" :size="17" replay /></a>
           <RouterLink class="button button-paper" to="/orders">我的预订 <AppIcon name="arrowUpRight" :size="15" replay /></RouterLink>
         </div>
       </div>
-      <HeroIllustration data-reveal style="--reveal-delay: 1" />
+      <HeroIllustration />
     </section>
 
     <section class="catalog-section" id="offer-catalog" aria-labelledby="catalog-heading">
-      <div class="catalog-intro" data-reveal>
+      <div class="catalog-intro">
         <h2 id="catalog-heading">{{ categoryId ? marketplace.categories.find(item => item.id === categoryId)?.name : '今日好食' }}<span class="catalog-count">{{ offers.length }}</span></h2>
         <div class="catalog-search-wrap">
           <label class="search-box"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" placeholder="搜一搜小店、好食" aria-label="搜索小店或商品" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除搜索" @click="searchText = ''"><AppIcon name="close" :size="15" replay /></button></label>
         </div>
       </div>
 
-      <div class="catalog-controls" data-reveal style="--reveal-delay: 1">
+      <div class="catalog-controls">
         <div
-          ref="chipsEl"
           class="category-chips"
-          :class="{ 'is-dragging': chipDrag.dragging.value }"
           role="group"
           aria-label="按品类筛选，可左右滑动切换"
-          @pointerdown="chipDrag.onPointerDown"
-          @pointermove="chipDrag.onPointerMove"
-          @pointerup="chipDrag.finish"
-          @pointercancel="chipDrag.finish"
-          @click.capture="chipDrag.onClickCapture"
         >
           <button
             v-for="item in chipItems"
@@ -124,7 +108,7 @@ function resetFilters() {
             :class="{ active: categoryId === item.id }"
             type="button"
             :aria-pressed="categoryId === item.id"
-            @click="setCategory(item.id, false)"
+            @click="setCategory(item.id)"
           >{{ item.name }}</button>
         </div>
 
@@ -146,7 +130,7 @@ function resetFilters() {
       </Transition>
 
       <div v-if="offers.length" class="offer-grid">
-        <OfferCard v-for="offer in offers" :key="offer.id" :offer="offer" :favorite="marketplace.favorites.includes(offer.id)" @favorite="toggleFavorite" @add="addToCart" @details="showDetails" />
+        <OfferCard v-for="offer in offers" :key="offer.id" :offer="offer" :favorite="favoriteIds.includes(offer.id)" @favorite="toggleFavorite" @add="addToCart" @details="showDetails" />
       </div>
       <div v-else class="empty-results">
         <div class="empty-doodle"><CategoryIllustration :category-id="categoryId || 'fruit'" /></div>

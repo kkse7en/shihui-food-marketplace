@@ -55,6 +55,18 @@ class ApiController {
     return auth.register(input, request);
   }
 
+  @PostMapping("/auth/admin-review")
+  AuthService.Actor reviewLogin(@Valid @RequestBody ReviewLinkInput input, HttpServletRequest request) {
+    return auth.enterReview(input, request);
+  }
+
+  @PutMapping("/auth/profile")
+  @PreAuthorize("isAuthenticated()")
+  Map<String, Boolean> profile(@Valid @RequestBody ProfileInput input, HttpServletRequest request) {
+    auth.updateProfile(input, request);
+    return Map.of("ok", true);
+  }
+
   @PostMapping("/auth/logout")
   Map<String, Boolean> logout(HttpServletRequest request) {
     auth.logout(request);
@@ -63,7 +75,10 @@ class ApiController {
 
   @GetMapping("/state")
   Map<String, Object> state(HttpServletRequest request) {
-    return query.state(auth.current(request));
+    AuthService.Actor actor = auth.current(request);
+    Map<String, Object> state = query.state(actor);
+    state.put("reviewSession", actor != null && request.getSession(false).getAttribute("reviewUntil") != null);
+    return state;
   }
 
   @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

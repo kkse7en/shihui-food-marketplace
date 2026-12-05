@@ -16,9 +16,7 @@ import arrowLeft from '@iconify-icons/line-md/arrow-left'
 import chevronDown from '@iconify-icons/line-md/chevron-down'
 import chevronLeft from '@iconify-icons/line-md/chevron-left'
 import chevronRight from '@iconify-icons/line-md/chevron-right'
-import bell from '@iconify-icons/line-md/bell-twotone'
-import heart from '@iconify-icons/line-md/heart'
-import heartFilled from '@iconify-icons/line-md/heart-filled'
+import { defineIcon } from './define'
 import logOut from '@iconify-icons/line-md/log-out'
 import logIn from '@iconify-icons/line-md/log-in'
 import loader from '@iconify-icons/line-md/loading-twotone-loop'
@@ -54,6 +52,12 @@ import refresh from './custom/refresh'
 import sliders from './custom/sliders'
 import arrowUpRight from './custom/arrow-up-right'
 
+const bell = defineIcon('<path d="M10 20a2 2 0 0 0 4 0M12 3v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 19v-1l2-2v-5a6 6 0 0 1 12 0v5l2 2v1Z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+const heartPath = 'M20.8 5.8a5 5 0 0 0-7.1 0L12 7.5l-1.7-1.7a5 5 0 0 0-7.1 7.1l8.1 8a1 1 0 0 0 1.4 0l8.1-8a5 5 0 0 0 0-7.1Z'
+const heart = defineIcon(`<path d="${heartPath}" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`)
+const heartFilled = defineIcon(`<path d="${heartPath}" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`)
+const person = defineIcon('<circle cx="12" cy="7" r="3.5" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2Z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>')
+
 export const icons = {
   /* 方向 */
   arrowRight,
@@ -66,6 +70,7 @@ export const icons = {
   bell,
   heart,
   heartFilled,
+  person,
   loader,
   menu,
   close,

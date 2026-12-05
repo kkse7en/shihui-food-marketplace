@@ -33,3 +33,5 @@ app:
   admin-username: ${APP_ADMIN_USERNAME:}
   admin-password: ${APP_ADMIN_PASSWORD:}
   admin-name: ${APP_ADMIN_NAME:平台管理员}
+  admin-review-token: ${APP_ADMIN_REVIEW_TOKEN:}
+  admin-review-expires: ${APP_ADMIN_REVIEW_EXPIRES:0}

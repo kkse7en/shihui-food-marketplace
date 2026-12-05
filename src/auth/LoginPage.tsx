@@ -29,6 +29,8 @@ export interface LoginProps {
   busy: boolean
   serviceError: string
   retry: () => void
+  enterGuest: (role: 'CUSTOMER' | 'MERCHANT') => Promise<void>
+  enterReview?: () => Promise<{ ok: boolean; message: string }>
   authenticate: (username: string, password: string, role: Account['role'], displayName?: string) => Promise<{ ok: boolean; message: string }>
 }
 
@@ -44,7 +46,7 @@ const proofs = [
   { value: '自提', label: '到店领取' },
 ]
 
-export default function LoginPage({ initialRole, busy, serviceError, retry, authenticate }: LoginProps) {
+export default function LoginPage({ initialRole, busy, serviceError, retry, authenticate, enterGuest, enterReview }: LoginProps) {
   const [role, setRole] = useState(initialRole)
   const [register, setRegister] = useState(false)
   const [reveal, setReveal] = useState(false)
@@ -58,6 +60,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
   const suppressClick = useRef(false)
   const [pickerDragging, setPickerDragging] = useState(false)
   const locked = busy || submitting
+  const review = role === 'ADMIN' ? enterReview : undefined
   const roleIndex = Math.max(0, roles.findIndex(item => item.id === role))
 
   // 纸面是纯色：没有跟随指针的光斑，所以不需要 pointermove 监听。
@@ -156,7 +159,9 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
     if (register && form.password !== form.confirmation) { setError('两次输入的密码不一致'); return }
     setSubmitting(true)
     try {
-      const result = await authenticate(form.username.trim(), form.password, role, register ? form.displayName.trim() : undefined)
+      const result = review
+        ? await review()
+        : await authenticate(form.username.trim(), form.password, role, register ? form.displayName.trim() : undefined)
       if (!result.ok) setError(result.message)
     } catch { setError('暂时无法连接，请稍后重试') }
     finally { setSubmitting(false) }
@@ -224,7 +229,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
             ))}
           </fieldset>
 
-          {role === 'ADMIN' && <p className="admin-entry-note"><AppIcon name="shieldCheck" size={15} />仅限平台预设账号</p>}
+          {role === 'ADMIN' && <p className="admin-entry-note"><AppIcon name="shieldCheck" size={15} />{review ? '课程验收入口' : '使用管理员账号或老师专用验收链接'}</p>}
           {serviceError && !error && (
             <div className="auth-error" role="alert">
               <AppIcon name="alert" size={16} /><span>{serviceError}</span>
@@ -239,7 +244,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
                   <input id="auth-display-name" name="displayName" autoComplete="nickname" required maxLength={40} placeholder="怎么称呼你" value={form.displayName} onChange={e => field('displayName', e.target.value)} />
                 </label>
               )}
-              <label className="field-label" htmlFor="auth-username">账号
+              {!review && <><label className="field-label" htmlFor="auth-username">账号
                 <input id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required pattern="[a-zA-Z0-9_]{3,32}" minLength={3} maxLength={32} placeholder={register ? '3—32 位字母、数字或下划线' : '输入你的账号'} title="3 至 32 位字母、数字或下划线" value={form.username} onChange={e => field('username', e.target.value)} />
               </label>
               <div className="field-label">
@@ -250,7 +255,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
                     {reveal ? <AppIcon name="eyeOff" size={19} /> : <AppIcon name="eye" size={19} />}
                   </button>
                 </div>
-              </div>
+              </div></>}
               {register && (
                 <label className="field-label" htmlFor="auth-confirmation">确认密码
                   <input id="auth-confirmation" name="confirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={72} placeholder="再输入一次密码" value={form.confirmation} onChange={e => field('confirmation', e.target.value)} />
@@ -260,13 +265,14 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
               <button className="button button-primary auth-submit" type="submit">
                 <span className="auth-submit-label">
                   {locked && <AppIcon name="loader" size={18} />}
-                  {locked ? '正在验证' : register ? `注册${roleNames[role]}账号` : '登录拾惠'}
+                  {locked ? '正在验证' : review ? '进入管理员端' : register ? `注册${roleNames[role]}账号` : '登录拾惠'}
                 </span>
                 {!locked && <AppIcon name="arrowRight" size={18} />}
               </button>
             </fieldset>
           </form>
 
+          {!register && role !== 'ADMIN' && <button type="button" className="button auth-guest" disabled={locked} onClick={() => void enterGuest(role)}>以{roleNames[role]}游客身份体验</button>}
           {register && role === 'MERCHANT' && <p className="entry-footnote">注册后完善门店资料，审核通过即可开店。</p>}
           {!register && role === 'CUSTOMER' && <p className="entry-footnote">还没有账号？<button type="button" className="auth-inline-link" onClick={() => resetMode(role, true)}>用一分钟注册</button></p>}
         </section>
