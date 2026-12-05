@@ -2,10 +2,14 @@ package cn.shihui;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.*;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -13,7 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class AuthService {
-  record Actor(String id, String username, String displayName, String role) {}
+  record Actor(String id, String username, String displayName, String role, String avatar) {
+    Actor(String id, String username, String displayName, String role) {
+      this(id, username, displayName, role, null);
+    }
+  }
+
+  private static final String AVATAR_PREFIX = "data:image/jpeg;base64,";
 
   private final Database db;
   private final PasswordEncoder passwords;
@@ -46,7 +56,7 @@ class AuthService {
     String id = session == null ? null : (String) session.getAttribute("userId");
     if (id == null) return null;
     List<Map<String, Object>> found =
-        db.rows("SELECT id,username,display_name,role FROM users WHERE id=?", id);
+        db.rows("SELECT id,username,display_name,role,avatar FROM users WHERE id=?", id);
     return found.isEmpty() ? null : actor(found.get(0));
   }
 
@@ -85,7 +95,7 @@ class AuthService {
         reviewToken.getBytes(StandardCharsets.UTF_8), input.token().getBytes(StandardCharsets.UTF_8)))
       throw new ApiException(403, "验收链接无效或已过期");
     List<Map<String, Object>> admins = db.rows(
-        "SELECT id,username,display_name,role FROM users WHERE role='ADMIN' ORDER BY id LIMIT 1");
+        "SELECT id,username,display_name,role,avatar FROM users WHERE role='ADMIN' ORDER BY id LIMIT 1");
     if (admins.isEmpty()) throw new ApiException(403, "管理员验收入口尚未启用");
     Actor actor = actor(admins.get(0));
     establish(actor, request);
@@ -99,10 +109,10 @@ class AuthService {
     Actor actor = require(request);
     if (session != null && session.getAttribute("reviewUntil") != null)
       throw new ApiException(403, "验收入口中无法修改账号资料");
-    Map<String, Object> row = db.one("SELECT password_hash FROM users WHERE id=? FOR UPDATE", actor.id());
+    Map<String, Object> row = db.one("SELECT username,password_hash FROM users WHERE id=? FOR UPDATE", actor.id());
     String username = input.username().toLowerCase(Locale.ROOT);
     String hash = Database.str(row, "passwordHash");
-    if (!username.equals(actor.username()) || input.newPassword() != null) {
+    if (!username.equals(Database.str(row, "username")) || input.newPassword() != null) {
       String current = input.currentPassword();
       if (current == null || current.getBytes(StandardCharsets.UTF_8).length > 72
           || !passwords.matches(current, hash))
@@ -113,9 +123,34 @@ class AuthService {
         throw new ApiException(400, "新密码须为 8 位以上且不超过 72 字节");
       hash = passwords.encode(input.newPassword());
     }
-    db.update("UPDATE users SET username=?,display_name=?,password_hash=? WHERE id=?",
-        username, input.displayName().trim(), hash, actor.id());
+    String avatar = input.avatar();
+    if (avatar != null && !avatar.isEmpty() && !validAvatar(avatar))
+      throw new ApiException(400, "头像格式无效，请重新选择图片");
+    db.update("UPDATE users SET username=?,display_name=?,password_hash=?,avatar=NULLIF(COALESCE(?,avatar),'') WHERE id=?",
+        username, input.displayName().trim(), hash, avatar, actor.id());
     hub.changedFor(actor.id());
+  }
+
+  private boolean validAvatar(String avatar) {
+    if (!avatar.startsWith(AVATAR_PREFIX)) return false;
+    try {
+      byte[] image = Base64.getDecoder().decode(avatar.substring(AVATAR_PREFIX.length()));
+      try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(image))) {
+        var readers = ImageIO.getImageReaders(input);
+        if (!readers.hasNext()) return false;
+        var reader = readers.next();
+        try {
+          reader.setInput(input);
+          return reader.getFormatName().equalsIgnoreCase("JPEG")
+              && reader.getWidth(0) == 160 && reader.getHeight(0) == 160
+              && reader.read(0) != null;
+        } finally {
+          reader.dispose();
+        }
+      }
+    } catch (IOException | IllegalArgumentException ignored) {
+      return false;
+    }
   }
 
   @Transactional
@@ -157,7 +192,8 @@ class AuthService {
         Database.str(row, "id"),
         Database.str(row, "username"),
         Database.str(row, "displayName"),
-        Database.str(row, "role"));
+        Database.str(row, "role"),
+        (String) row.get("avatar"));
   }
 
   private synchronized void rateLimit(HttpServletRequest request) {

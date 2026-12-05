@@ -6,7 +6,8 @@ import CategoryIllustration from '../components/CategoryIllustration.vue'
 import HeroIllustration from '../components/HeroIllustration.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
-import { addToCart, favoriteIds, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
+import LiquidTabs from '../components/LiquidTabs.vue'
+import { favoriteIds, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
 import type { CategoryId, FoodOffer } from '../types'
 
 const categoryId = ref<CategoryId | ''>('')
@@ -40,7 +41,7 @@ const offers = computed(() => {
 })
 const activeFilters = computed(() => Number(!!categoryId.value) + Number(!!searchText.value) + Number(!!minPrice.value) + Number(!!maxPrice.value) + Number(pickupSlot.value !== 'any'))
 
-const chipItems = computed(() => [{ id: '' as CategoryId | '', name: '全部' }, ...marketplace.categories])
+const chipItems = computed(() => [{ value: '', label: '全部' }, ...marketplace.categories.map(category => ({ value: category.id, label: category.name }))])
 
 watch(() => marketplace.offers, () => {
   if (!selectedOffer.value) return
@@ -49,18 +50,9 @@ watch(() => marketplace.offers, () => {
   detailQuantity.value = Math.max(1, Math.min(detailQuantity.value, current?.stock ?? 1))
 })
 
-function setCategory(id: CategoryId | '') {
-  categoryId.value = categoryId.value === id ? '' : id
-}
-
 function showDetails(offer: FoodOffer) {
   selectedOffer.value = offer
   detailQuantity.value = 1
-}
-
-function addFromDetails(quantity: number) {
-  if (!selectedOffer.value) return
-  if (addToCart(selectedOffer.value, quantity)) selectedOffer.value = null
 }
 
 function resetFilters() {
@@ -96,21 +88,7 @@ function resetFilters() {
       </div>
 
       <div class="catalog-controls">
-        <div
-          class="category-chips"
-          role="group"
-          aria-label="按品类筛选，可左右滑动切换"
-        >
-          <button
-            v-for="item in chipItems"
-            :key="item.id || 'all'"
-            class="category-chip"
-            :class="{ active: categoryId === item.id }"
-            type="button"
-            :aria-pressed="categoryId === item.id"
-            @click="setCategory(item.id)"
-          >{{ item.name }}</button>
-        </div>
+        <LiquidTabs class="category-tabs" v-model="categoryId" :options="chipItems" aria-label="按品类筛选" scrollable />
 
         <div class="catalog-tools">
           <label class="sort-filter"><select v-model="sortOrder" aria-label="商品排序"><option value="recommended">为你挑选</option><option value="ending">即将结束</option><option value="price-asc">价格由低到高</option><option value="price-desc">价格由高到低</option></select><AppIcon name="chevronDown" :size="13" /></label>
@@ -130,7 +108,7 @@ function resetFilters() {
       </Transition>
 
       <div v-if="offers.length" class="offer-grid">
-        <OfferCard v-for="offer in offers" :key="offer.id" :offer="offer" :favorite="favoriteIds.includes(offer.id)" @favorite="toggleFavorite" @add="addToCart" @details="showDetails" />
+        <OfferCard v-for="offer in offers" :key="offer.id" :offer="offer" :favorite="favoriteIds.includes(offer.id)" @favorite="toggleFavorite" @details="showDetails" />
       </div>
       <div v-else class="empty-results">
         <div class="empty-doodle"><CategoryIllustration :category-id="categoryId || 'fruit'" /></div>
@@ -139,6 +117,6 @@ function resetFilters() {
       </div>
     </section>
 
-    <OfferDetailsDialog :offer="selectedOffer" :quantity="detailQuantity" @close="selectedOffer = null" @increment="detailQuantity = Math.min((selectedOffer?.stock ?? 1), detailQuantity + 1)" @decrement="detailQuantity = Math.max(1, detailQuantity - 1)" @add="addFromDetails" />
+    <OfferDetailsDialog :offer="selectedOffer" :quantity="detailQuantity" @close="selectedOffer = null" @increment="detailQuantity = Math.min((selectedOffer?.stock ?? 1), detailQuantity + 1)" @decrement="detailQuantity = Math.max(1, detailQuantity - 1)" />
   </div>
 </template>

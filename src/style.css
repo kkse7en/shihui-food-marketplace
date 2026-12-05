@@ -284,13 +284,10 @@ small { font-size: var(--text-xs); }
   gap: 18px;
   border: 1px solid rgba(20, 20, 20, .07);
   border-radius: var(--r-lg);
-  /* 顶栏是一块实心白纸，不做磨砂：滚动时内容从它下面干净地消失，
-     比透出模糊底纹更稳，也不会和页面上其它白卡差一个材质。 */
   background: var(--surface);
   box-shadow: var(--shadow-1);
   transition: box-shadow var(--t-mid) var(--ease-out);
 }
-.site-header:hover { box-shadow: var(--shadow-2); }
 
 .brand-lockup { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 11px; }
 .brand-mark {
@@ -331,13 +328,9 @@ small { font-size: var(--text-xs); }
   background: var(--leaf);
   font-weight: var(--weight-semibold);
 }
-/* 拖拽中只换光标，不做落点预高亮 */
-.main-navigation.is-dragging { cursor: grabbing; }
-.main-navigation.is-dragging a { cursor: grabbing; }
 
 .header-tools { display: flex; align-items: center; gap: 4px; }
 .header-icon-button,
-.menu-toggle,
 .icon-button {
   position: relative;
   min-width: 44px;
@@ -353,10 +346,8 @@ small { font-size: var(--text-xs); }
   transition: background-color var(--t-fast) var(--ease-soft), transform var(--t-fast) var(--ease-spring), color var(--t-fast) var(--ease-soft);
 }
 .header-icon-button:hover,
-.menu-toggle:hover,
 .icon-button:hover { transform: translateY(-2px); color: var(--ink); background: var(--surface); box-shadow: var(--shadow-1); }
 .header-icon-button:active,
-.menu-toggle:active,
 .icon-button:active { transform: scale(.92); }
 
 .role-identity { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: var(--text-sm); white-space: nowrap; }
@@ -391,30 +382,6 @@ small { font-size: var(--text-xs); }
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
-
-.menu-toggle, .mobile-menu { display: none; }
-.mobile-menu {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 10px);
-  right: 0;
-  left: 0;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-3);
-}
-.mobile-menu a {
-  min-height: 48px;
-  padding: 0 14px;
-  border-radius: var(--r-xs);
-  display: flex;
-  align-items: center;
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-}
-.mobile-menu a.router-link-active { color: var(--leaf-ink); background: var(--leaf); }
 
 /* --------------------------------------------------------------------------
    Buttons & controls
@@ -612,7 +579,6 @@ input, select, textarea { font-size: var(--text-base); }
 .detail-price { display: flex; align-items: baseline; gap: 10px; }
 .detail-price strong { color: var(--clay); font-family: var(--font-display); font-size: var(--text-4xl); font-weight: var(--weight-black); line-height: var(--leading-none); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
 .detail-price del { color: var(--muted); font-size: var(--text-md); }
-.detail-add { width: 100%; min-height: 50px; }
 
 .notification-sheet {
   position: relative;
@@ -657,12 +623,6 @@ input, select, textarea { font-size: var(--text-base); }
 
 /* 3D 倾斜已废弃：所有卡片的反馈只有一层纯平面悬浮（见各组件 :hover）。 */
 
-/* Page transition — enter slower than exit so the new view settles in. */
-.page-enter-active { transition: opacity var(--t-mid) var(--ease-out), transform var(--t-mid) var(--ease-out), filter var(--t-mid) var(--ease-out); }
-.page-leave-active { transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in), filter var(--t-exit) var(--ease-in); }
-.page-enter-from { opacity: 0; transform: translateY(var(--rise-sm)); filter: blur(var(--blur-sm)); }
-.page-leave-to { opacity: 0; transform: translateY(calc(var(--rise-sm) * -.6)); filter: blur(var(--blur-sm)); }
-
 .cart-page-panel, .profile-panel {
   max-width: 680px;
   margin: 0 auto;
@@ -696,10 +656,6 @@ input, select, textarea { font-size: var(--text-base); }
 .dock-icon { display: grid; place-items: center; position: relative; }
 .nav-count { min-width: 16px; min-height: 16px; padding: 1px 4px; border-radius: 20px; background: var(--ink); color: var(--surface); margin-left: 4px; font-size: 10px; line-height: 14px; text-align: center; }
 .dock-icon .nav-count { position: absolute; left: 9px; top: -5px; }
-
-.menu-enter-active { transition: opacity var(--t-fast) var(--ease-soft), transform var(--t-mid) var(--ease-spring); }
-.menu-leave-active { transition: opacity var(--t-exit) var(--ease-in), transform var(--t-exit) var(--ease-in); }
-.menu-enter-from, .menu-leave-to { opacity: 0; transform: translateY(calc(var(--rise-sm) * -1)) scale(.98); }
 
 .overlay-enter-active > section { transition: transform var(--t-mid) var(--ease-spring), opacity var(--t-mid) var(--ease-out); }
 .overlay-leave-active > section { transition: transform var(--t-exit) var(--ease-in), opacity var(--t-exit) var(--ease-in); }
@@ -735,9 +691,8 @@ input, select, textarea { font-size: var(--text-base); }
   .brand-type strong { font-size: var(--text-xl); }
   .brand-type small { display: none; }
   .main-navigation, .site-header .role-identity { display: none; }
-  .menu-toggle { display: inline-flex; }
   .header-tools { gap: 0; }
-  .header-tools .header-icon-button, .menu-toggle { min-width: 42px; min-height: 42px; }
+  .header-tools .header-icon-button { min-width: 42px; min-height: 42px; }
 
   .modal-backdrop { padding: 0; align-items: flex-end; }
   .detail-sheet { width: 100%; max-height: 92dvh; border-radius: var(--r-xl) var(--r-xl) 0 0; grid-template-columns: 1fr; }
@@ -767,7 +722,7 @@ input, select, textarea { font-size: var(--text-base); }
     background: var(--surface);
     box-shadow: var(--shadow-3);
   }
-  .bottom-navigation a, .bottom-navigation > button {
+  .bottom-navigation a {
     min-width: 44px;
     max-width: 132px;
     min-height: 52px;
@@ -785,11 +740,10 @@ input, select, textarea { font-size: var(--text-base); }
     font-size: var(--text-2xs);
     transition: background-color var(--t-fast) var(--ease-soft), color var(--t-fast) var(--ease-soft), transform var(--t-fast) var(--ease-spring);
   }
-  .bottom-navigation a:active, .bottom-navigation > button:active { transform: scale(.94); }
+  .bottom-navigation a:active { transform: scale(.94); }
   .bottom-navigation a.active { color: var(--leaf-ink); background: var(--leaf); }
   .bottom-navigation small { font-size: var(--text-2xs); font-weight: var(--weight-semibold); }
   .bottom-navigation { touch-action: pan-y; user-select: none; }
-  .bottom-navigation.is-dragging a, .bottom-navigation.is-dragging > button { transition: none; }
   /* 悬浮 dock 高 62px + 10px 底距 + 呼吸余量，避免压住页面尾部与弹层内容 */
   .main-content { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .toast-stack { right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); }

@@ -37,7 +37,7 @@ async function checkout() {
     <div v-if="cartChanged" class="cart-warning" role="alert">部分商品余量已变化，请调整后再预订。</div>
     <div v-for="line in missingLines" :key="line.offerId" class="unavailable-cart-line"><span>商品已结束销售</span><button class="icon-button" :aria-label="`移除失效商品${line.offerId}`" type="button" @click="removeFromCart(line.offerId)"><AppIcon name="trash" :size="16" replay /></button></div>
     <div v-if="lines.length" class="cart-lines">
-      <article v-for="line in lines" :key="line.offer.id" class="cart-line">
+      <article v-for="line in lines" :key="line.offer.id" class="cart-line" v-reveal>
         <div class="cart-thumb">
           <OfferArtwork :offer="line.offer" />
         </div>

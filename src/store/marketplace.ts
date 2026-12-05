@@ -23,17 +23,19 @@ export const marketplace = reactive<ServerState & {
   storeId: null, categories: [], notifications: [], user: null, reviewSession: false, cart: [], toasts: [],
   authOpen: false, lastOrderId: null, loaded: false, loading: false, busy: false, error: '', connected: false,
 })
-type GuestRole = Exclude<Account['role'], 'ADMIN'>
 const savedGuestRole = sessionStorage.getItem('shihui-guest')
-export const guestRole = ref<GuestRole | null>(savedGuestRole === 'CUSTOMER' || savedGuestRole === 'MERCHANT' ? savedGuestRole : null)
+export const guestRole = ref<Account['role'] | null>(
+  savedGuestRole === 'CUSTOMER' || savedGuestRole === 'MERCHANT' || savedGuestRole === 'ADMIN' ? savedGuestRole : null,
+)
 const guestFavorites = ref<string[]>([])
 export const activeRole = computed(() => marketplace.user?.role ?? guestRole.value)
 export const favoriteIds = computed(() => guestRole.value === 'CUSTOMER' ? guestFavorites.value : marketplace.favorites)
 
-export function setGuestRole(role: GuestRole | null) {
+export function setGuestRole(role: Account['role'] | null) {
   if (guestRole.value === role) return
   guestRole.value = role
   marketplace.cart = []
+  marketplace.toasts = []
   guestFavorites.value = []
   if (role) sessionStorage.setItem('shihui-guest', role)
   else sessionStorage.removeItem('shihui-guest')
@@ -170,7 +172,7 @@ export function signIn(username: string, password: string, role: Account['role']
 export function signInForReview(token: string) {
   return authenticate('/auth/admin-review', { token })
 }
-export async function saveProfile(profile: { username: string; displayName: string; currentPassword?: string; newPassword?: string }) {
+export async function saveProfile(profile: { username: string; displayName: string; avatar?: string; currentPassword?: string; newPassword?: string }) {
   return !!await mutate('/auth/profile', 'PUT', profile, '账号资料已保存')
 }
 export async function signOut() {
@@ -207,7 +209,7 @@ export function addToCart(offer: FoodOffer, quantity = 1) {
     }
     marketplace.cart.push({ offerId: offer.id, quantity })
   }
-  pushToast('放进今日好食袋了'); return true
+  return true
 }
 export function setCartQuantity(id: string, quantity: number) {
   const line = marketplace.cart.find(item => item.offerId === id)

@@ -49,7 +49,8 @@ class Database {
                 upper = false;
               }
             }
-            Object value = rs.getObject(i);
+            Object value = rs.getMetaData().getColumnType(i) == java.sql.Types.CLOB
+                ? rs.getString(i) : rs.getObject(i);
             row.put(key.toString(), value instanceof Timestamp ts ? ts.toLocalDateTime() : value);
           }
           return row;

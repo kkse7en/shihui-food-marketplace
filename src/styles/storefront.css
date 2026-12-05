@@ -111,31 +111,12 @@
   letter-spacing: .005em;
 }
 
-/* 品类标签条：一排等高的胶囊，横向可滚动、可按住横滑切换。
-   选中只换填充（亮叶 + 墨字），不做描边、不做勾选角标 —— 一屏里只有一处绿。 */
-/* 品类与工具同处一行：左边是可横滑的胶囊，右边钉住排序与筛选。
-   一条横带交代全部筛选入口，下面的商品网格因此紧贴标题，不留两条控件带。 */
 .catalog-controls {
   min-width: 0;
   margin: 14px 0 22px;
   display: flex;
   align-items: center;
   gap: 14px;
-}
-.category-chips {
-  min-width: 0;
-  flex: 1 1 auto;
-  margin: 0 -4px;
-  padding: 4px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  touch-action: auto;
-  user-select: none;
-  -webkit-user-select: none;
-  scroll-snap-type: x proximity;
 }
 .catalog-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 .filter-trigger {
@@ -186,27 +167,6 @@
 .filter-enter-active, .filter-leave-active { transition: opacity var(--t-mid) var(--ease-soft), transform var(--t-mid) var(--ease-spring); }
 .filter-enter-from, .filter-leave-to { opacity: 0; transform: translateY(-6px); }
 @media (prefers-reduced-motion: reduce) { .filter-enter-active, .filter-leave-active { transition: none; } }
-.category-chips::-webkit-scrollbar { display: none; }
-.category-chip {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  color: var(--ink-soft);
-  background: var(--surface);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  scroll-snap-align: start;
-  box-shadow: var(--shadow-1);
-  transition: transform var(--t-fast) var(--ease-spring), box-shadow var(--t-mid) var(--ease-out), background-color var(--t-mid) var(--ease-soft), color var(--t-mid) var(--ease-soft), border-color var(--t-mid) var(--ease-soft);
-  -webkit-tap-highlight-color: transparent;
-}
-.category-chip:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-2); color: var(--ink); }
-.category-chip:active { transform: translateY(0) scale(.97); }
-.category-chip.active { color: var(--leaf-ink); border-color: transparent; background: var(--leaf); box-shadow: var(--shadow-1); }
-
 .category-art { width: 86px; height: 72px; overflow: visible; transform-origin: 50% 70%; }
 
 /* 插画不常驻播放：动画默认暂停，指针进到卡片里才跑起来。
@@ -340,11 +300,6 @@
    -------------------------------------------------------------------------- */
 
 .offer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
-.offer-grid .offer-card { animation: card-in .65s var(--ease-out) backwards; }
-.offer-grid .offer-card:nth-child(3n + 2) { animation-delay: 70ms; }
-.offer-grid .offer-card:nth-child(3n + 3) { animation-delay: 140ms; }
-@keyframes card-in { from { opacity: 0; translate: 0 18px; scale: .98; } }
-
 .offer-card {
   position: relative;
   min-width: 0;
@@ -1059,49 +1014,10 @@
    Liquid glass tabs
    -------------------------------------------------------------------------- */
 
-/* 标签槽是一块平的奶油底：没有内阴影、没有高光、没有磨砂。
-   它只是"一排放东西的地方"，选中项靠白胶囊浮出来，层次只发生一次。 */
-.liquid-tabs {
-  position: relative;
-  max-width: 100%;
-  padding: 4px;
-  border-radius: var(--r-pill);
-  background: var(--paper-2);
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: pan-y;
-}
-.liquid-tabs-track { position: relative; display: flex; gap: 2px; border-radius: inherit; }
-
-/* 选中块是一枚纯白胶囊，只靠投影抬起来：没有玻璃、没有高光条。
-   几何由脚本写死：--tab-w 是统一格宽，位移只用 transform，
-   所以拖拽全程零重排，只有合成。 */
-.liquid-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--tab-w, 0px);
-  height: 100%;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  opacity: 0;
-  transform-origin: 50% 50%;
-  will-change: transform;
-  transition:
-    transform 420ms cubic-bezier(.22, 1.3, .36, 1),
-    opacity var(--t-fast) var(--ease-soft);
-  contain: layout style;
-}
-.liquid-tabs.is-ready .liquid-indicator { opacity: 1; }
-.liquid-indicator i,
-.liquid-indicator::after { display: none; }
-.liquid-tabs.is-dragging .liquid-indicator { transition: none; }
 .liquid-tab {
   position: relative;
   z-index: 1;
   flex: none;
-  width: var(--tab-w, auto);
   box-sizing: border-box;
   min-height: 42px;
   padding: 0 17px;
@@ -1145,13 +1061,10 @@
 }
 .liquid-tab.active .liquid-tab-count { color: var(--leaf-ink); background: var(--leaf); }
 .liquid-tabs.is-stretch { width: 100%; }
-.liquid-tabs.is-stretch .liquid-tabs-track { flex: 1; }
 .liquid-tabs.is-stretch .liquid-tab { flex: 1; padding: 0 10px; }
 
 
-@media (prefers-reduced-motion: reduce) {
-  .liquid-indicator, .liquid-tab, .category-chip { transition: none !important; }
-}
+
 
 /* --------------------------------------------------------------------------
    Responsive
@@ -1187,10 +1100,6 @@
   .catalog-intro { min-height: 0; flex-direction: column; align-items: stretch; gap: 14px; }
   .catalog-search-wrap { width: 100%; }
   .catalog-controls { margin: 12px 0 18px; gap: 10px; }
-  /* 只向屏幕左缘出血，右侧收在筛选按钮之前：负边距只给左边，
-     否则胶囊条会伸进 .catalog-tools 底下，被筛选按钮压住。 */
-  .category-chips { margin: 0 0 0 -16px; padding: 4px 0 4px 16px; }
-  .category-chip { min-height: 38px; padding: 0 15px; font-size: var(--text-sm); }
   .catalog-tools .sort-filter { display: none; }
   .filter-trigger { min-height: 40px; padding: 0 14px; font-size: var(--text-sm); }
   .filter-panel { margin: -4px 0 18px; padding: 12px; gap: 10px; }
