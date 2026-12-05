@@ -53,7 +53,7 @@ watch(() => [marketplace.loaded, activeRole.value, marketplace.authOpen] as cons
   <div v-else class="site-frame" :data-page="route.name">
     <header class="site-header">
       <RouterLink class="brand-lockup" :to="home" aria-label="拾惠首页">
-        <span class="brand-mark"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M10 26c3 2 7 2 11-1 4-4 5-10 2-12-3-2-7 0-8 4-1 4 1 8 5 10 3 2 8 1 12-3M9 32c8 2 17 2 25-2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg></span>
+        <img class="brand-mark" src="/favicon.svg" width="42" height="42" alt="" />
         <span class="brand-type"><strong>拾惠</strong></span>
       </RouterLink>
       <nav

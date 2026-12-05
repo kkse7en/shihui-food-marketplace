@@ -293,17 +293,13 @@ small { font-size: var(--text-xs); }
 .brand-mark {
   width: 42px;
   height: 42px;
-  display: grid;
-  place-items: center;
-  color: var(--leaf-ink);
-  background: var(--leaf);
-  border-radius: var(--r-sm);
+  display: block;
+  flex: none;
+  border-radius: 23.333%;
   box-shadow: var(--shadow-1);
-  transition: transform var(--t-mid) var(--ease-spring), background-color var(--t-mid) var(--ease-soft), box-shadow var(--t-mid) var(--ease-out);
+  transition: transform var(--t-mid) var(--ease-spring), box-shadow var(--t-mid) var(--ease-out);
 }
 .brand-lockup:hover .brand-mark { transform: translateY(-2px); box-shadow: var(--shadow-2); }
-.brand-mark svg { width: 34px; height: 34px; }
-.brand-mark > span { font-size: var(--text-2xl); font-weight: var(--weight-black); }
 .brand-type { display: grid; gap: 1px; }
 .brand-type strong { font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: var(--leading-none); letter-spacing: .01em; }
 .brand-type small { color: var(--muted); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); }
@@ -686,8 +682,7 @@ input, select, textarea { font-size: var(--text-base); }
     border-radius: var(--r-md);
     gap: 8px;
   }
-  .brand-mark { width: 38px; height: 38px; border-radius: var(--r-xs); }
-  .brand-mark svg { width: 31px; height: 31px; }
+  .brand-mark { width: 38px; height: 38px; }
   .brand-type strong { font-size: var(--text-xl); }
   .brand-type small { display: none; }
   .main-navigation, .site-header .role-identity { display: none; }

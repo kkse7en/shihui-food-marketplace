@@ -191,7 +191,7 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
         {/* 右：表单。视觉克制，所有注意力给输入框与主按钮。 */}
         <section className="auth-panel">
           <a className="auth-brand-row" href="/login" aria-label="拾惠登录">
-            <span className="brand-mark"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M10 26c3 2 7 2 11-1 4-4 5-10 2-12-3-2-7 0-8 4-1 4 1 8 5 10 3 2 8 1 12-3M9 32c8 2 17 2 25-2" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg></span>
+            <img className="brand-mark" src="/favicon.svg" width="38" height="38" alt="" />
             <span className="brand-type"><strong>拾惠</strong><small>每日余量好食</small></span>
           </a>
 
