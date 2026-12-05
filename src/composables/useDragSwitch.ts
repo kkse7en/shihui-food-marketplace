@@ -34,6 +34,16 @@ export function useDragSwitch({ track, items, active, onSelect, scrollable }: Dr
       return { left, width, center: left + width / 2 }
     })
     settle()
+    updateEdges()
+  }
+
+  function updateEdges() {
+    const element = track.value
+    if (!scrollable || !element) return
+    const start = Math.min(18, Math.max(0, element.scrollLeft))
+    const end = Math.min(18, Math.max(0, element.scrollWidth - element.clientWidth - element.scrollLeft))
+    element.style.setProperty('--fade-start', `${start}px`)
+    element.style.setProperty('--fade-end', `${end}px`)
   }
 
   function settle(index = active()) {
@@ -148,5 +158,5 @@ export function useDragSwitch({ track, items, active, onSelect, scrollable }: Dr
   }
   onBeforeUnmount(() => { observer?.disconnect(); finishGesture() })
 
-  return { dragging, measure, onPointerDown, onPointerMove, finish, cancel, onClickCapture }
+  return { dragging, measure, updateEdges, onPointerDown, onPointerMove, finish, cancel, onClickCapture }
 }
