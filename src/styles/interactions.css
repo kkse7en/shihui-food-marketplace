@@ -149,12 +149,12 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.bag-slide-label { position: relative; text-align: center; color: #34521e; font-size: var(--text-md); font-weight: var(--weight-bold); pointer-events: none; }
+.bag-slide-label { position: relative; text-align: center; color: var(--leaf-ink); font-size: var(--text-md); font-weight: var(--weight-bold); pointer-events: none; }
 .bag-slide-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: calc(var(--travel, 0px) + var(--handle-size) + 8px);
-  background: linear-gradient(90deg, #b8e48c, #a2de71);
+  background: var(--leaf);
   opacity: 0;
   transition: width .28s var(--ease-out), opacity .22s var(--ease-out);
 }
@@ -168,7 +168,7 @@
   place-items: center;
   border: 1px solid rgba(41,78,19,.17);
   border-radius: 12px;
-  color: #1c3611;
+  color: var(--leaf-ink);
   background: var(--leaf);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
   cursor: grab;
