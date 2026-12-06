@@ -46,7 +46,7 @@ async function checkout() {
 <template>
   <div class="page-shell cart-page">
     <header class="page-masthead">
-      <h1><span class="marker-word">购物袋</span><span class="masthead-count">{{ cartCount }}</span></h1>
+      <h1><span class="marker-word marker-leaf">购物袋</span><span class="masthead-count">{{ cartCount }}</span></h1>
       <RouterLink class="button button-paper" to="/">继续逛好食 <AppIcon name="arrowRight" :size="16" /></RouterLink>
     </header>
     <section class="cart-page-panel" aria-label="购物袋商品">

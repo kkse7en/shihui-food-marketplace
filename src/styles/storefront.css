@@ -195,7 +195,7 @@
 .catalog-section { padding: 10px 0 72px; scroll-margin-top: 96px; }
 .catalog-intro { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .catalog-intro h2 { display: flex; align-items: center; gap: 12px; }
-.catalog-count, .masthead-count {
+.catalog-count, .masthead-count, .favorites-total {
   min-width: 30px;
   height: 30px;
   padding: 0 9px;
@@ -203,8 +203,8 @@
   place-items: center;
   border: 1px solid rgba(20, 20, 20, .05);
   border-radius: var(--r-pill);
-  color: var(--page-ink);
-  background: var(--page-tint);
+  color: var(--leaf-deep-ink);
+  background: var(--leaf-soft);
   font-family: var(--font-display);
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
@@ -521,16 +521,7 @@
 .favorites-total {
   min-width: 32px;
   height: 32px;
-  padding: 0 9px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: var(--r-pill);
-  color: var(--leaf-ink);
-  background: var(--leaf);
-  font-family: var(--font-display);
   font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
 }
 .favorites-heading p { margin: 8px 0 0; color: var(--ink-3); font-size: var(--text-base); line-height: var(--leading-relaxed); }
 .favorites-masthead > .button { position: relative; z-index: 1; flex: 0 0 auto; }
@@ -659,13 +650,6 @@
 .orders-page .page-masthead .marker-word,
 .seller-page .page-masthead .marker-word,
 .admin-page .page-masthead .marker-word { --marker-color: var(--leaf); color: var(--leaf-ink); }
-.orders-page .page-masthead .masthead-count,
-.seller-page .page-masthead .masthead-count,
-.admin-page .page-masthead .masthead-count {
-  border-color: transparent;
-  color: var(--leaf-ink);
-  background: var(--leaf);
-}
 /* 页头上的次级按钮：纯白卡 + 细描边 */
 .orders-page .page-masthead > .button-paper,
 .seller-page .page-masthead > .button-paper,

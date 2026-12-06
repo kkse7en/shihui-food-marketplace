@@ -104,7 +104,7 @@ async function leave() {
 
 <template>
   <div class="page-shell profile-page">
-    <header class="page-masthead"><h1><span class="marker-word">我的</span></h1></header>
+    <h1 class="sr-only">我的</h1>
     <div class="profile-stack">
       <section class="profile-panel profile-identity" aria-label="个人资料">
         <span class="profile-avatar" aria-hidden="true"><img v-if="marketplace.user?.avatar" :src="marketplace.user.avatar" alt="" /><template v-else>{{ avatar }}</template></span>
