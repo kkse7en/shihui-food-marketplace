@@ -129,7 +129,6 @@ function rejectOrder(order: PickupOrder) {
         <h1><span class="marker-word">小店工作台</span><span class="masthead-dot">.</span></h1>
         <p v-if="shopName">{{ shopName }}</p>
       </div>
-      <button v-if="!preview && marketplace.merchantStatus === 'approved'" class="button button-primary" type="button" @click="publishingOpen = true"><AppIcon name="plus" :size="16" replay />发布余量</button>
     </section>
     <div v-if="preview" class="guest-banner"><span>游客预览 · 登录后可发布商品和处理订单</span><RouterLink class="text-action" to="/login?next=/seller">商家登录</RouterLink></div>
 

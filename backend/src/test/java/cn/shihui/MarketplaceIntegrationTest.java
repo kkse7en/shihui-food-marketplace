@@ -162,10 +162,10 @@ class MarketplaceIntegrationTest {
         .andReturn().getRequest().getSession(false);
     assertThat(state(session).path("reviewSession").asBoolean()).isTrue();
     mvc.perform(put("/api/auth/profile").session(session).with(csrf()).contentType("application/json")
-            .content("{\"username\":\"admin\",\"displayName\":\"产品演示\"}"))
+            .content("{\"username\":\"admin\",\"displayName\":\"评审演示\"}"))
         .andExpect(status().isForbidden());
     mvc.perform(post("/api/admin/categories").session(session).with(csrf()).contentType("application/json")
-            .content("{\"name\":\"产品演示\",\"description\":\"演示分类\"}"))
+            .content("{\"name\":\"平台演示\",\"description\":\"演示分类\"}"))
         .andExpect(status().isOk());
     clock.instant = clock.instant.plusSeconds(7201);
     assertThat(state(session).path("user").isNull()).isTrue();

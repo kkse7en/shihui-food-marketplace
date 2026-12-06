@@ -274,7 +274,6 @@ export default function LoginPage({ initialRole, busy, serviceError, retry, auth
 
           {!register && !review && <button type="button" className="button auth-guest" disabled={locked} onClick={() => void enterGuest(role)}>{role === 'ADMIN' ? '游客登录' : `以${roleNames[role]}游客身份体验`}</button>}
           {register && role === 'MERCHANT' && <p className="entry-footnote">注册后完善门店资料，审核通过即可开店。</p>}
-          {!register && role === 'CUSTOMER' && <p className="entry-footnote">还没有账号？<button type="button" className="auth-inline-link" onClick={() => resetMode(role, true)}>用一分钟注册</button></p>}
         </section>
       </div>
     </main>

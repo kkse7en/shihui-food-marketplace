@@ -93,10 +93,10 @@ class AuthService {
     long now = clock.instant().getEpochSecond();
     if (reviewToken.isEmpty() || now >= reviewExpires || !MessageDigest.isEqual(
         reviewToken.getBytes(StandardCharsets.UTF_8), input.token().getBytes(StandardCharsets.UTF_8)))
-      throw new ApiException(403, "访问链接无效或已过期");
+      throw new ApiException(403, "评审演示链接无效或已过期");
     List<Map<String, Object>> admins = db.rows(
         "SELECT id,username,display_name,role,avatar FROM users WHERE role='ADMIN' ORDER BY id LIMIT 1");
-    if (admins.isEmpty()) throw new ApiException(403, "管理员入口尚未启用");
+    if (admins.isEmpty()) throw new ApiException(403, "管理员评审演示入口尚未启用");
     Actor actor = actor(admins.get(0));
     establish(actor, request);
     request.getSession(false).setAttribute("reviewUntil", Math.min(reviewExpires, now + 7200));
@@ -108,7 +108,7 @@ class AuthService {
     HttpSession session = request.getSession(false);
     Actor actor = require(request);
     if (session != null && session.getAttribute("reviewUntil") != null)
-      throw new ApiException(403, "预览入口中无法修改账号资料");
+      throw new ApiException(403, "演示会话中无法修改账号资料");
     Map<String, Object> row = db.one("SELECT username,password_hash FROM users WHERE id=? FOR UPDATE", actor.id());
     String username = input.username().toLowerCase(Locale.ROOT);
     String hash = Database.str(row, "passwordHash");

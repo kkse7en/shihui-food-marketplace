@@ -25,7 +25,7 @@ async function authenticate(username: string, password: string, role: Account['r
   return result
 }
 async function enterReview() {
-  if (!reviewToken) return { ok: false, message: '请使用管理员专用的访问链接' }
+  if (!reviewToken) return { ok: false, message: '请使用有效的评审演示链接' }
   const result = await signInForReview(reviewToken)
   if (result.ok) await router.replace('/admin')
   return result
