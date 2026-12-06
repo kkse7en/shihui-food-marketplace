@@ -82,7 +82,7 @@
 /* Profile */
 .profile-stack { max-width: 680px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .profile-stack .profile-panel { margin: 0; width: 100%; }
-.profile-identity { min-height: 112px; }
+.profile-identity { min-height: 112px; background: var(--page-panel); border-color: var(--page-panel-line); }
 .profile-name { flex: 1; min-width: 0; }
 .profile-name h2 { font-size: var(--text-2xl); line-height: 1.2; }
 .profile-name p { display: flex; gap: 6px; margin-top: 4px; font-size: var(--text-sm); white-space: nowrap; }
