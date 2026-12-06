@@ -46,9 +46,9 @@ function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.v
 
 <template>
   <div class="page-shell favorites-page">
-    <header class="favorites-masthead">
-      <div class="favorites-heading"><span class="favorites-emblem"><AppIcon name="heart" :size="28" :stroke="1.6" /></span><div><h1><span class="marker-word">我的收藏</span><span class="favorites-total">{{ favoriteIds.length }}</span></h1></div></div>
-      <RouterLink to="/" class="button button-paper">去逛逛 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
+    <header class="page-masthead">
+      <div><h1><span class="marker-word">我的收藏</span><span class="masthead-count">{{ favoriteIds.length }}</span></h1></div>
+      <RouterLink to="/" class="button button-primary">去逛逛 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </header>
 
     <section v-if="!marketplace.user && !guestRole" class="favorites-empty" aria-label="登录查看收藏">

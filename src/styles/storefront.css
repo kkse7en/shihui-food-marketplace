@@ -195,7 +195,7 @@
 .catalog-section { padding: 10px 0 72px; scroll-margin-top: 96px; }
 .catalog-intro { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .catalog-intro h2 { display: flex; align-items: center; gap: 12px; }
-.catalog-count, .masthead-count, .favorites-total {
+.catalog-count, .masthead-count {
   min-width: 30px;
   height: 30px;
   padding: 0 9px;
@@ -484,55 +484,6 @@
    -------------------------------------------------------------------------- */
 
 .favorites-page { padding: 32px 0 64px; }
-/* 每页页头都是一块奶油层：与首页 hero 同构，
-   整站因此有了统一的"承重块"，纯白卡放在上面自然浮起来。 */
-.favorites-masthead {
-  position: relative;
-  min-height: 164px;
-  padding: 28px 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  overflow: hidden;
-  border: 1px solid var(--page-panel-line);
-  border-radius: var(--r-xl);
-  background: var(--page-panel, var(--paper-3));
-  color: var(--ink);
-  box-shadow: var(--shadow-1);
-}
-.favorites-masthead .marker-word { --marker-color: var(--leaf); color: var(--leaf-ink); }
-.favorites-heading { position: relative; z-index: 1; min-width: 0; display: flex; align-items: center; gap: 20px; }
-.favorites-emblem {
-  width: 68px;
-  height: 68px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-md);
-  border: 1px solid rgba(20, 20, 20, .06);
-  color: var(--leaf-deep);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  transition: transform var(--t-drag) var(--ease-spring), box-shadow var(--t-mid) var(--ease-out);
-}
-.favorites-masthead:hover .favorites-emblem { transform: translateY(-3px); box-shadow: var(--shadow-2); }
-.favorites-heading h1 { margin: 0; display: flex; align-items: center; gap: 12px; font-family: var(--font-serif); font-size: var(--text-h1); font-weight: var(--weight-bold); line-height: var(--leading-tight); letter-spacing: .005em; }
-.favorites-total {
-  min-width: 32px;
-  height: 32px;
-  font-size: var(--text-base);
-}
-.favorites-heading p { margin: 8px 0 0; color: var(--ink-3); font-size: var(--text-base); line-height: var(--leading-relaxed); }
-.favorites-masthead > .button { position: relative; z-index: 1; flex: 0 0 auto; }
-.favorites-masthead > .button-paper {
-  color: var(--ink);
-  border-color: var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-.favorites-masthead > .button-paper:hover { border-color: rgba(20, 20, 20, .24); background: var(--surface); }
-
 .favorites-toolbar { margin: 30px 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .favorites-search { width: min(300px, 40%); }
 .favorites-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
@@ -624,9 +575,11 @@
   white-space: nowrap;
 }
 
-/* 订单 / 商家 / 管理 三页同构：一块奶油页头。
+/* 各端页面共用奶油色页头。
    色温只在浅层里透 —— 冷食偏灰米、烘焙偏麦黄、平台偏石米，
    但明度一致，所以整站仍读成同一套体系。 */
+.cart-page .page-masthead,
+.favorites-page .page-masthead,
 .orders-page .page-masthead,
 .seller-page .page-masthead,
 .admin-page .page-masthead {
@@ -641,12 +594,18 @@
   color: var(--ink);
   box-shadow: var(--shadow-1);
 }
+.cart-page .page-masthead > *,
+.favorites-page .page-masthead > *,
 .orders-page .page-masthead > *,
 .seller-page .page-masthead > *,
 .admin-page .page-masthead > * { position: relative; z-index: 1; }
+.cart-page .page-masthead h1,
+.favorites-page .page-masthead h1,
 .orders-page .page-masthead h1,
 .seller-page .page-masthead h1,
 .admin-page .page-masthead h1 { color: var(--ink); }
+.cart-page .page-masthead .marker-word,
+.favorites-page .page-masthead .marker-word,
 .orders-page .page-masthead .marker-word,
 .seller-page .page-masthead .marker-word,
 .admin-page .page-masthead .marker-word { --marker-color: var(--leaf); color: var(--leaf-ink); }
@@ -1116,12 +1075,6 @@
   .favorite-toggle { top: 6px; right: 6px; width: 40px; height: 40px; border: 0; border-radius: var(--r-xs); }
 
   .favorites-page { padding: 22px 0 44px; }
-  .favorites-masthead { min-height: 0; padding: 24px; gap: 16px; border-radius: var(--r-lg); flex-wrap: wrap; align-items: start; }
-  .favorites-heading { gap: 13px; }
-  .favorites-emblem { width: 52px; height: 52px; border-radius: var(--r-md); }
-  .favorites-heading h1 { gap: 9px; font-size: var(--text-3xl); }
-  .favorites-heading p { margin-top: 4px; font-size: var(--text-md); }
-  .favorites-masthead > .button { margin-left: 65px; min-height: 42px; }
   .favorites-toolbar { margin: 20px 0 16px; flex-direction: column; align-items: stretch; gap: 12px; }
   .favorites-search { width: 100%; }
   .liquid-tab { min-height: 40px; padding: 0 13px; font-size: var(--text-sm); }
@@ -1139,9 +1092,10 @@
   .page-shell { padding: 22px 0 44px; }
   .page-masthead { min-height: 0; margin-bottom: 22px; padding: 18px 2px 22px; flex-wrap: wrap; align-items: start; gap: 14px; }
   .page-masthead h1 { font-size: var(--text-3xl); }
-  .orders-page .page-masthead, .seller-page .page-masthead, .admin-page .page-masthead { min-height: 0; padding: 24px; border-radius: var(--r-lg); gap: 14px; }
+  .cart-page .page-masthead, .favorites-page .page-masthead, .orders-page .page-masthead, .seller-page .page-masthead, .admin-page .page-masthead { min-height: 0; padding: 24px; border-radius: var(--r-lg); gap: 14px; }
+  .cart-page .page-masthead, .favorites-page .page-masthead, .orders-page .page-masthead { flex-direction: column; align-items: flex-start; }
   .seller-page .page-masthead h1, .admin-page .page-masthead h1 { font-size: var(--text-h3); }
-  .orders-page .page-masthead::before, .seller-page .page-masthead::before, .admin-page .page-masthead::before, .favorites-masthead::before { display: none; }
+  .orders-page .page-masthead::before, .seller-page .page-masthead::before, .admin-page .page-masthead::before { display: none; }
   .orders-page .liquid-tabs { margin: 20px 0 14px; padding: 4px; }
   .orders-page .liquid-tab { min-height: 44px; gap: 3px; padding: 0 3px; font-size: var(--text-2xs); }
   .orders-page .liquid-tab-count { min-width: 17px; height: 17px; padding: 0 3px; font-size: var(--text-2xs); }
