@@ -38,7 +38,7 @@ const offers = computed(() => {
   if (sortOrder.value === 'price-asc') return [...result].sort((a, b) => a.price - b.price)
   if (sortOrder.value === 'price-desc') return [...result].sort((a, b) => b.price - a.price)
   if (sortOrder.value === 'ending') return [...result].sort((a, b) => `${a.pickupDate}T${a.pickupEnd}`.localeCompare(`${b.pickupDate}T${b.pickupEnd}`))
-  return [...result].sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.price - b.price)
+  return [...result].sort((a, b) => a.pickupDate.localeCompare(b.pickupDate) || Number(!!b.featured) - Number(!!a.featured) || a.price - b.price)
 })
 const activeFilters = computed(() => Number(!!categoryId.value) + Number(!!searchText.value) + Number(!!minPrice.value) + Number(!!maxPrice.value) + Number(pickupSlot.value !== 'any'))
 

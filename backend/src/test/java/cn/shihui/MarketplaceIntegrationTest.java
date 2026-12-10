@@ -26,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
+  "app.refresh-demo-catalog=true",
   "app.admin-review-token=" + MarketplaceIntegrationTest.REVIEW_TOKEN,
   "app.admin-review-expires=1792670400"
 })
@@ -38,6 +39,7 @@ class MarketplaceIntegrationTest {
   @Autowired ObjectMapper json;
   @Autowired Database db;
   @Autowired DemoSeeder seeder;
+  @Autowired DemoCatalog demoCatalog;
   @Autowired ManagementService management;
   @Autowired OrderService orders;
   @Autowired MarketplaceQuery query;
@@ -97,6 +99,41 @@ class MarketplaceIntegrationTest {
             "categories",
             "users")) db.update("DELETE FROM " + table);
     seeder.run();
+  }
+
+  @Test
+  void demoCatalogPublishesAcrossDaysWithoutRestockingExistingBatches() {
+    clock.instant = Instant.parse("2026-10-22T08:00:00Z");
+    demoCatalog.refresh();
+    var offers = db.rows(
+        "SELECT id,pickup_start,pickup_end FROM offers WHERE id LIKE 'demo-day-%'");
+    var today = db.now().toLocalDate();
+    assertThat(offers).anySatisfy(offer -> {
+      assertThat(Database.time(offer, "pickupStart").toLocalDate()).isEqualTo(today);
+      assertThat(Database.time(offer, "pickupEnd").toLocalTime()).isEqualTo(LocalTime.of(19, 0));
+    }).anySatisfy(offer -> {
+      assertThat(Database.time(offer, "pickupStart").toLocalDate()).isEqualTo(today);
+      assertThat(Database.time(offer, "pickupEnd").toLocalTime()).isAfter(LocalTime.of(21, 0));
+    }).anySatisfy(offer -> {
+      assertThat(Database.time(offer, "pickupStart")).isEqualTo(today.plusDays(1).atStartOfDay());
+    });
+
+    Object id = offers.get(0).get("id");
+    db.update("UPDATE offers SET stock=0,status='hidden' WHERE id=?", id);
+    demoCatalog.refresh();
+    assertThat(db.count("SELECT COUNT(*) FROM offers WHERE id LIKE 'demo-day-%'"))
+        .isEqualTo(offers.size());
+    assertThat(db.count("SELECT COUNT(*) FROM offers WHERE id=? AND stock=0 AND status='hidden'", id))
+        .isEqualTo(1);
+
+    clock.instant = Instant.parse("2026-10-22T16:00:00Z");
+    demoCatalog.refresh();
+    assertThat(query.offers(null)).anySatisfy(offer -> {
+      assertThat(Database.str(offer, "id")).startsWith(DemoCatalog.OFFER_PREFIX);
+      assertThat(offer.get("pickupDate")).isEqualTo(today.plusDays(2).toString());
+    });
+    assertThat(query.offers(null)).noneSatisfy(offer ->
+        assertThat(offer.get("pickupDate")).isEqualTo(today.toString()));
   }
 
   MockHttpSession login(String username) throws Exception {

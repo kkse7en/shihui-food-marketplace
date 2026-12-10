@@ -49,7 +49,7 @@ async function checkout() {
       <h1><span class="marker-word marker-leaf">购物袋</span><span class="masthead-count">{{ cartCount }}</span></h1>
       <RouterLink class="button button-primary" to="/">继续逛好食 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </header>
-    <section class="cart-page-panel" aria-label="购物袋商品">
+    <section v-if="lines.length || missingLines.length" class="cart-page-panel" aria-label="购物袋商品">
     <div v-if="lines.length" class="cart-selection">
       <label class="cart-select"><input type="checkbox" :checked="allSelected" :indeterminate.prop="!allSelected && selectedLines.length > 0" :disabled="!availableLines.length || marketplace.busy" @change="selectAll" />全选</label>
       <span>已选 {{ selectedLines.length }} 件商品</span>
@@ -80,17 +80,17 @@ async function checkout() {
         </div>
       </article>
     </div>
-    <div v-else-if="!missingLines.length" class="cart-empty">
-      <div class="empty-basket"><AppIcon name="shoppingBag" :size="36" :stroke="1.3" /></div>
-      <h3>好食袋还空着呢</h3>
-      <RouterLink class="button button-ink" to="/">去逛一逛</RouterLink>
-    </div>
     <footer v-if="lines.length" class="cart-footer">
       <p v-if="separatePickup" class="cart-pickup-note">将按门店和取货时段生成订单，请分别到店取货。</p>
       <div class="cart-total"><span>合计（{{ selectedQuantity }} 份）</span><strong>¥{{ subtotal.toFixed(2) }}</strong></div>
       <RouterLink v-if="guestRole && selectedLines.length" class="button button-primary checkout-button" to="/login?next=/cart">登录后预订</RouterLink>
       <button v-else class="button button-primary checkout-button" :disabled="marketplace.busy || !selectedLines.length" type="button" @click="checkout">{{ marketplace.busy ? '正在提交' : '提交预订' }}</button>
     </footer>
+    </section>
+    <section v-else class="empty-state cart-empty">
+      <div class="empty-bag"><AppIcon name="shoppingBag" :size="34" /></div>
+      <h2>好食袋还空着呢</h2>
+      <RouterLink class="button button-primary" to="/">去逛一逛 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
   </div>
 </template>

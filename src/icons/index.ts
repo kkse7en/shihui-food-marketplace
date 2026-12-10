@@ -17,7 +17,6 @@ import chevronDown from '@iconify-icons/line-md/chevron-down'
 import chevronLeft from '@iconify-icons/line-md/chevron-left'
 import chevronRight from '@iconify-icons/line-md/chevron-right'
 import { defineIcon } from './define'
-import heart from '@iconify-icons/line-md/heart'
 import heartFilled from '@iconify-icons/line-md/heart-filled'
 import logOut from '@iconify-icons/line-md/log-out'
 import logIn from '@iconify-icons/line-md/log-in'
@@ -56,6 +55,8 @@ import arrowUpRight from './custom/arrow-up-right'
 
 const bell = defineIcon('<path d="M10 20a2 2 0 0 0 4 0M12 3v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 19v-1l2-2v-5a6 6 0 0 1 12 0v5l2 2v1Z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
 const person = defineIcon('<g fill="currentColor"><circle cx="12" cy="7" r="4"><animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 .4;0 0" keyTimes="0;.32;.72;1" dur=".46s"/></circle><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/></g>')
+// Keep the same outline draw. A tinted fill differentiates unsaved hearts from saved ones.
+const heart = { ...heartFilled, body: heartFilled.body.replace('to="1"', 'to=".3"') }
 
 export const icons = {
   /* 方向 */

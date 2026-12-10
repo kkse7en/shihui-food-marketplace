@@ -220,7 +220,8 @@ class ManagementService {
   public void deleteOffer(AuthService.Actor user, String id) {
     Map<String, Object> store = store(user);
     db.one("SELECT id FROM offers WHERE id=? AND store_id=? FOR UPDATE", id, store.get("id"));
-    if (db.count("SELECT COUNT(*) FROM order_lines WHERE offer_id=?", id) > 0)
+    if (id.startsWith(DemoCatalog.OFFER_PREFIX)
+        || db.count("SELECT COUNT(*) FROM order_lines WHERE offer_id=?", id) > 0)
       db.update("UPDATE offers SET status='hidden',version=version+1 WHERE id=?", id);
     else db.update("DELETE FROM offers WHERE id=?", id);
     hub.changed();
