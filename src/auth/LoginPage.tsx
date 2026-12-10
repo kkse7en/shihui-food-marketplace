@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from '@iconify/react'
-import brandMark from '../assets/shihui-mark.svg?no-inline'
+import brandMark from '../assets/shihui-mark.png'
 import type { Account } from '../types'
 import { roleNames } from '../auth'
 import { resolveIcon, type IconName } from '../icons'

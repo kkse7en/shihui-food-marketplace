@@ -70,7 +70,6 @@ function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.v
         <span class="favorites-empty-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
         <h2>{{ favoriteIds.length ? '没有找到对应的收藏' : '还没有收藏的好食' }}</h2>
         <button v-if="favoriteIds.length" class="button button-paper" type="button" @click="tab = 'all'; searchText = ''">查看全部收藏</button>
-        <RouterLink v-else to="/" class="button button-primary">去逛今日好食 <AppIcon name="arrowRight" :size="16" replay /></RouterLink>
       </section>
     </template>
     <OfferDetailsDialog :offer="selectedOffer" :quantity="quantity" @close="selectedOffer = null" @increment="quantity = Math.min(selectedOffer?.stock ?? 1, quantity + 1)" @decrement="quantity = Math.max(1, quantity - 1)" />

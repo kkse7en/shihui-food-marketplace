@@ -111,10 +111,10 @@ function cancelOrder(order: PickupOrder) {
     </section>
 
     <section v-else class="empty-state order-empty">
-      <div class="empty-art"><div class="empty-bag"><AppIcon name="shoppingBag" :size="34" /></div><span class="empty-star">✳</span></div>
+      <div class="empty-bag"><AppIcon name="shoppingBag" :size="20" /></div>
 
       <h2>{{ guestRole ? '登录后可查看你的订单' : customerOrders.length ? '这个状态下还没有订单' : '今天还没有预订' }}</h2>
-      <RouterLink class="button button-primary" :to="guestRole ? '/login?next=/orders' : '/'"><span>{{ guestRole ? '登录拾惠' : '去发现今日好食' }}</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
+      <RouterLink v-if="guestRole" class="button button-primary" to="/login?next=/orders"><span>登录拾惠</span><AppIcon name="arrowRight" :size="16" replay /></RouterLink>
     </section>
   </div>
 </template>

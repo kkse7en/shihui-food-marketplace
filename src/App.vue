@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon from './icons/AppIcon.vue'
-import brandMark from './assets/shihui-mark.svg?no-inline'
+import brandMark from './assets/shihui-mark.png'
 import NotificationDialog from './components/NotificationDialog.vue'
 import { useDragSwitch } from './composables/useDragSwitch'
 import { activeRole, cartCount, guestRole, marketplace, unreadCount, refreshState } from './store/marketplace'
