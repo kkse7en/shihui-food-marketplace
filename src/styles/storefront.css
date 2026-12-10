@@ -505,8 +505,18 @@
 .saved-offer-card .add-offer svg { width: 16px; }
 .saved-offer-card .price-line strong { font-size: var(--text-2xl); }
 
-.favorites-empty { min-height: 380px; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.favorites-empty-icon {
+.favorites-empty,
+.empty-state.cart-empty,
+.empty-state.order-empty {
+  min-height: 380px;
+  padding: 48px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.empty-feature-icon {
   width: 88px;
   height: 88px;
   margin-bottom: 20px;
@@ -517,8 +527,8 @@
   background: var(--tint-mint);
   transition: transform var(--t-drag) var(--ease-spring);
 }
-.favorites-empty:hover .favorites-empty-icon { transform: translateY(-4px); }
-.favorites-empty h2 { margin: 0; font-size: var(--text-2xl); font-weight: var(--weight-black); letter-spacing: var(--tracking-tight); }
+.favorites-empty:hover .empty-feature-icon { transform: translateY(-4px); }
+.favorites-empty h2, .empty-state.cart-empty h2, .empty-state.order-empty h2 { margin: 0; font-size: var(--text-2xl); font-weight: var(--weight-black); letter-spacing: var(--tracking-tight); }
 .archived-favorite {
   min-height: 128px;
   padding: 20px;
@@ -720,9 +730,7 @@
 .order-cancel-button:hover { border-color: color-mix(in oklab, var(--clay) 55%, transparent); color: var(--clay); background: color-mix(in oklab, var(--tint-fruit) 70%, transparent); }
 .order-cancel-button:active { transform: scale(.96); }
 
-.empty-state { min-height: 340px; padding: 40px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.empty-bag { width: 20px; height: 20px; display: grid; place-items: center; color: var(--muted); background: transparent; }
-.empty-state h2 { margin: var(--space-4) 0 0; font-size: var(--text-2xl); font-weight: var(--weight-black); letter-spacing: var(--tracking-tight); }
+.empty-state { min-height: 380px; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .pickup-contact-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 .pickup-contact-actions button, .pickup-contact-actions a { min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-strong); border-radius: var(--r-xs); background: var(--surface); font-size: var(--text-sm); transition: transform var(--t-fast) var(--ease-spring), box-shadow var(--t-mid) var(--ease-out), border-color var(--t-fast) var(--ease-soft); }
 .pickup-contact-actions a:hover, .pickup-contact-actions button:hover { border-color: rgba(20, 20, 20, .26); box-shadow: var(--shadow-1); transform: translateY(-2px); }

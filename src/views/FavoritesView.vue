@@ -52,7 +52,7 @@ function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.v
     </header>
 
     <section v-if="!marketplace.user && !guestRole" class="favorites-empty" aria-label="登录查看收藏">
-      <span class="favorites-empty-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
+      <span class="empty-feature-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
       <h2>登录后查看收藏</h2>
       <button type="button" class="button button-primary" @click="marketplace.authOpen = true">登录 / 注册</button>
     </section>
@@ -67,7 +67,7 @@ function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.v
         <article v-for="id in visibleUnavailableIds" :key="id" class="archived-favorite"><span class="archived-favorite-icon"><AppIcon name="heart" :size="24" :stroke="1.4" /></span><div><h3>已结束销售</h3></div><button type="button" class="favorite-toggle is-favorite" aria-label="取消已结束商品的收藏" :disabled="marketplace.busy" @click="toggleFavorite(id)"><AppIcon name="heartFilled" :size="19" replay /></button></article>
       </div>
       <section v-else class="favorites-empty">
-        <span class="favorites-empty-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
+        <span class="empty-feature-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>
         <h2>{{ favoriteIds.length ? '没有找到对应的收藏' : '还没有收藏的好食' }}</h2>
         <button v-if="favoriteIds.length" class="button button-paper" type="button" @click="tab = 'all'; searchText = ''">查看全部收藏</button>
       </section>

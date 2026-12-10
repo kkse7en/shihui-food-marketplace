@@ -88,7 +88,7 @@ async function checkout() {
     </footer>
     </section>
     <section v-else class="empty-state cart-empty">
-      <div class="empty-bag"><AppIcon name="shoppingBag" :size="20" /></div>
+      <span class="empty-feature-icon"><AppIcon name="shoppingBag" :size="34" /></span>
       <h2>好食袋还空着呢</h2>
     </section>
   </div>
