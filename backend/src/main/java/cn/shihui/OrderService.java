@@ -1,11 +1,16 @@
 package cn.shihui;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +38,8 @@ class OrderService {
     }
   }
 
+  private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+  private final ObjectMapper json;
   private final Database db;
   private final EventHub hub;
   private final ManagementService management;
@@ -40,7 +47,8 @@ class OrderService {
   private final SecureRandom random = new SecureRandom();
 
   OrderService(
-      Database db, EventHub hub, ManagementService management, TransactionTemplate transactions) {
+      Database db, EventHub hub, ManagementService management, TransactionTemplate transactions, ObjectMapper json) {
+    this.json = json;
     this.db = db;
     this.hub = hub;
     this.management = management;
@@ -50,18 +58,15 @@ class OrderService {
   @Transactional
   public String create(AuthService.Actor user, OrderInput input) {
     lockCustomer(user);
-    List<Map<String, Object>> previous =
-        db.rows(
-            "SELECT id FROM pickup_orders WHERE user_id=? AND request_key=?",
-            user.id(),
-            input.requestKey());
-    if (!previous.isEmpty()) return Database.str(previous.get(0), "id");
+    String digest = digest(input);
+    List<String> previous = previousOrders(user, input.requestKey(), digest, false);
+    if (!previous.isEmpty()) return previous.get(0);
     List<ReservationLine> lines = lockOffers(input);
     if (lines.stream().map(ReservationLine::storeId).distinct().count() > 1)
       throw new ApiException(400, "一笔订单只能预订同一家门店");
     List<PickupGroup> groups = groupByPickup(lines);
     if (groups.size() != 1) throw new ApiException(400, "商品的取货时段不重合，请分开预订");
-    String id = createPickupOrder(user, groups.get(0), input.requestKey(), null);
+    String id = createPickupOrder(user, groups.get(0), input.requestKey(), null, digest);
     hub.changed();
     return id;
   }
@@ -69,17 +74,57 @@ class OrderService {
   @Transactional
   public List<String> checkout(AuthService.Actor user, OrderInput input) {
     lockCustomer(user);
-    List<String> previous = db.rows(
-            "SELECT id FROM pickup_orders WHERE user_id=? AND checkout_key=? ORDER BY id",
-            user.id(), input.requestKey()).stream()
-        .map(row -> Database.str(row, "id")).toList();
+    if (input.lines().stream().anyMatch(line -> line.expectedPrice() == null || line.expectedOffer() == null))
+      throw new ApiException(400, "请刷新购物袋，确认价格、规格与取货时段", "QUOTE_REQUIRED");
+    String digest = digest(input);
+    List<String> previous = previousOrders(user, input.requestKey(), digest, true);
     if (!previous.isEmpty()) return previous;
     List<String> ids = new ArrayList<>();
     for (PickupGroup group : groupByPickup(lockOffers(input))) {
-      ids.add(createPickupOrder(user, group, db.id(), input.requestKey()));
+      ids.add(createPickupOrder(user, group, db.id(), input.requestKey(), digest));
     }
     hub.changed();
     return ids.stream().sorted().toList();
+  }
+
+  // Retries can reorder the lines or use a different decimal scale.
+  private String digest(OrderInput input) {
+    var lines = input.lines().stream()
+        .sorted(Comparator.comparing(OrderLineInput::offerId))
+        .map(l -> new OrderLineInput(l.offerId(), l.quantity(),
+            l.expectedPrice() == null ? null : l.expectedPrice().setScale(2), l.expectedOffer()))
+        .toList();
+    try {
+      byte[] hash = MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(lines));
+      return HexFormat.of().formatHex(hash);
+    } catch (NoSuchAlgorithmException | JsonProcessingException e) {
+      throw new IllegalStateException("Cannot fingerprint order", e);
+    }
+  }
+
+  private List<String> previousOrders(
+      AuthService.Actor user, String key, String digest, boolean checkout) {
+    String scope = checkout ? "checkout_key=?" : "request_key=? AND checkout_key IS NULL";
+    var rows = db.rows("SELECT id,request_digest FROM pickup_orders WHERE user_id=? AND "
+        + scope + " ORDER BY id", user.id(), key);
+    if (rows.stream().anyMatch(row -> !digest.equals(row.get("requestDigest"))))
+      throw new ApiException(409, "这次预订与已提交的内容不同，请先核对订单", "REQUEST_CONFLICT");
+    return rows.stream().map(row -> Database.str(row, "id")).toList();
+  }
+
+  private void checkTerms(OrderLineInput line, Map<String, Object> offer) {
+    if (line.expectedPrice() != null
+        && line.expectedPrice().compareTo((BigDecimal) offer.get("price")) != 0)
+      throw new ApiException(409, "商品价格已变化，请核对购物袋后再预订", "PRICE_CHANGED");
+    ExpectedOffer expected = line.expectedOffer();
+    if (expected == null) return; // Legacy single-store orders
+    LocalDateTime start = Database.time(offer, "pickupStart");
+    LocalDateTime end = Database.time(offer, "pickupEnd");
+    if (!expected.pickupDate().equals(start.toLocalDate().toString())
+        || !expected.pickupStart().equals(start.toLocalTime().toString())
+        || !expected.pickupEnd().equals(end.toLocalTime().toString())
+        || !expected.name().equals(offer.get("name")) || !expected.unit().equals(offer.get("unit")))
+      throw new ApiException(409, "商品、规格或取货时间已变化，请重新确认", "TERMS_CHANGED");
   }
 
   private void lockCustomer(AuthService.Actor user) {
@@ -101,9 +146,7 @@ class OrderService {
           || !Database.time(offer, "pickupEnd").isAfter(db.now())
           || Database.number(offer, "stock") < line.quantity())
         throw new ApiException(409, "商品已售罄、下架或超过取货时间，请核对购物袋");
-      if (line.expectedPrice() != null
-          && line.expectedPrice().compareTo((BigDecimal) offer.get("price")) != 0)
-        throw new ApiException(409, "商品价格已变化，请核对购物袋后再预订");
+      checkTerms(line, offer);
       offers.add(new ReservationLine(offer, Database.str(offer, "storeId"),
           Database.time(offer, "pickupStart"), Database.time(offer, "pickupEnd"), line.quantity()));
     }
@@ -127,7 +170,7 @@ class OrderService {
   }
 
   private String createPickupOrder(
-      AuthService.Actor user, PickupGroup group, String requestKey, String checkoutKey) {
+      AuthService.Actor user, PickupGroup group, String requestKey, String checkoutKey, String digest) {
     Map<String, Object> store = db.one("SELECT * FROM stores WHERE id=?", group.storeId);
     if (user.id().equals(store.get("ownerId"))) throw new ApiException(400, "不能预订自己门店的商品");
     String phone =
@@ -138,8 +181,8 @@ class OrderService {
     String code = String.format("%06d", random.nextInt(1_000_000));
     db.update(
         "INSERT INTO"
-            + " pickup_orders(id,user_id,store_id,store_name,address,store_phone,pickup_start,pickup_end,created_at,status,pickup_code,request_key,checkout_key)"
-            + " VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?)",
+            + " pickup_orders(id,user_id,store_id,store_name,address,store_phone,pickup_start,pickup_end,created_at,status,pickup_code,request_key,checkout_key,request_digest)"
+            + " VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)",
         id,
         user.id(),
         group.storeId,
@@ -151,7 +194,8 @@ class OrderService {
         db.now(),
         code,
         requestKey,
-        checkoutKey);
+        checkoutKey,
+        digest);
     for (ReservationLine line : group.lines) {
       Map<String, Object> offer = line.offer();
       int quantity = line.quantity();
@@ -204,6 +248,11 @@ class OrderService {
     if (!target.equals("expired") && !Database.time(order, "pickupEnd").isAfter(db.now()))
       throw new ApiException(409, "订单已超过取货时间");
     setStatus(order, target);
+    if ("ready".equals(target)) {
+      hub.changedFor(Database.str(order, "userId"));
+      hub.changedFor(user.id());
+      hub.changedForRole("ADMIN");
+    } else hub.changed();
   }
 
   @Transactional
@@ -238,6 +287,8 @@ class OrderService {
         user.id(),
         db.now());
     setStatus(order, "completed");
+    hub.changedFor(Database.str(order, "userId"));
+    hub.changedFor(user.id());
     return null;
   }
 
@@ -279,23 +330,46 @@ class OrderService {
             : order.get("storeName") + " · 订单 " + order.get("id"),
         "/orders");
     management.notifyUser(owner, title, "订单 " + order.get("id"), "/seller");
-    hub.changed();
   }
 
+  // Bound scheduler work and isolate a failed order from the rest of the queue.
   public void expire() {
-    for (Map<String, Object> entry :
-        db.rows(
-            "SELECT id FROM pickup_orders WHERE status IN ('pending','ready') AND pickup_end<=?"
-                + " ORDER BY pickup_end LIMIT 100",
-            db.now())) {
-      transactions.executeWithoutResult(
-          tx -> {
-            Map<String, Object> order =
-                db.one("SELECT * FROM pickup_orders WHERE id=? FOR UPDATE", entry.get("id"));
-            if (List.of("pending", "ready").contains(order.get("status"))
-                && !Database.time(order, "pickupEnd").isAfter(db.now()))
-              setStatus(order, "expired");
-          });
+    final LocalDateTime cutoff = db.now();
+    final long started = System.nanoTime();
+    boolean changed = false;
+    try {
+      for (String status : List.of("pending", "ready")) {
+        LocalDateTime cursorTime = null;
+        String cursorId = null;
+        for (int batch = 0; batch < 10; batch++) {
+          String sql = "SELECT id,pickup_end FROM pickup_orders WHERE status=? AND pickup_end<=?";
+          String sort = " ORDER BY pickup_end,id LIMIT 100";
+          var entries = cursorTime == null
+              ? db.rows(sql + sort, status, cutoff)
+              : db.rows(sql + " AND (pickup_end>? OR (pickup_end=? AND id>?))" + sort,
+                  status, cutoff, cursorTime, cursorTime, cursorId);
+          for (var entry : entries) {
+            cursorId = Database.str(entry, "id");
+            cursorTime = Database.time(entry, "pickupEnd");
+            try {
+              changed |= Boolean.TRUE.equals(transactions.execute(tx -> expireOne(entry.get("id"), cutoff)));
+            } catch (RuntimeException e) {
+              log.error("Failed to expire order {}", cursorId, e);
+            }
+          }
+          if (entries.size() < 100 || System.nanoTime() - started >= 20_000_000_000L) break;
+        }
+      }
+    } finally {
+      if (changed) hub.changed();
     }
+  }
+
+  private boolean expireOne(Object id, LocalDateTime cutoff) {
+    var order = db.one("SELECT * FROM pickup_orders WHERE id=? FOR UPDATE", id);
+    if (!List.of("pending", "ready").contains(order.get("status"))
+        || Database.time(order, "pickupEnd").isAfter(cutoff)) return false;
+    setStatus(order, "expired");
+    return true;
   }
 }

@@ -80,7 +80,7 @@ class ManagementService {
     else
       db.update(
           "UPDATE merchant_applications SET"
-              + " shop_name=?,contact_name=?,phone=?,category_id=?,address=?,status='pending',note='',submitted_at=?"
+              + " shop_name=?,contact_name=?,phone=?,category_id=?,address=?,status='pending',note='',revision=revision+1,submitted_at=?"
               + " WHERE user_id=?",
           input.shopName().trim(),
           input.contactName().trim(),
@@ -91,7 +91,8 @@ class ManagementService {
           user.id());
     for (Map<String, Object> admin : db.rows("SELECT id FROM users WHERE role='ADMIN'"))
       notifyUser(Database.str(admin, "id"), "新的商家申请", input.shopName() + " 提交了入驻资料", "/admin");
-    hub.changed();
+    hub.changedFor(user.id());
+    hub.changedForRole("ADMIN");
   }
 
   @Transactional
@@ -99,6 +100,8 @@ class ManagementService {
     Map<String, Object> application =
         db.one("SELECT * FROM merchant_applications WHERE id=? FOR UPDATE", id);
     if (!"pending".equals(application.get("status"))) throw new ApiException(409, "只有待审核申请可以处理");
+    if (Database.number(application, "revision") != input.revision())
+      throw new ApiException(409, "商家已重新提交，请核对最新资料后再审核");
     String owner = Database.str(application, "userId");
     db.update(
         "UPDATE merchant_applications SET status=?,note=? WHERE id=?",
@@ -128,7 +131,8 @@ class ManagementService {
         "approved".equals(input.status()) ? "入驻申请已通过" : "入驻资料待补充",
         input.note().trim(),
         "/seller");
-    hub.changed();
+    hub.changedFor(owner);
+    hub.changedForRole("ADMIN");
   }
 
   Map<String, Object> store(AuthService.Actor user) {
@@ -240,8 +244,16 @@ class ManagementService {
   }
 
   @Transactional
-  public void readNotifications(AuthService.Actor user) {
-    db.update("UPDATE notifications SET is_read=TRUE WHERE user_id=?", user.id());
+  public void clearExpiredFavorites(AuthService.Actor user) {
+    db.update("DELETE FROM favorites WHERE user_id=? AND offer_id IN (SELECT id FROM offers WHERE pickup_end<=?)",
+        user.id(), db.now());
+    hub.changedFor(user.id());
+  }
+
+  @Transactional
+  public void readNotifications(AuthService.Actor user, long through) {
+    db.update("UPDATE notifications SET is_read=TRUE WHERE user_id=? AND sequence_no<=? AND is_read=FALSE",
+        user.id(), through);
     hub.changedFor(user.id());
   }
 }

@@ -5,7 +5,7 @@ import AppIcon from '../icons/AppIcon.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
 import LiquidTabs from '../components/LiquidTabs.vue'
-import { favoriteIds, guestRole, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
+import { clearExpiredFavorites, favoriteIds, guestRole, isOfferCurrent, marketplace, toggleFavorite } from '../store/marketplace'
 import type { FoodOffer } from '../types'
 
 const tab = ref<'all' | 'available' | 'unavailable'>('all')
@@ -24,7 +24,19 @@ const visibleOffers = computed(() => {
     return !query || `${offer.name} ${offer.storeName}`.toLocaleLowerCase().includes(query)
   })
 })
-const visibleUnavailableIds = computed(() => tab.value !== 'available' && !searchText.value.trim() ? unavailableIds.value : [])
+const archived = computed(() => new Map(marketplace.archivedFavorites.map(item => [item.id, item])))
+const expiredCount = computed(() => marketplace.archivedFavorites.filter(item => item.expired).length)
+const visibleUnavailableIds = computed(() => {
+  if (tab.value === 'available') return []
+  const query = searchText.value.trim().toLocaleLowerCase()
+  return unavailableIds.value.filter(id => {
+    const item = archived.value.get(id)
+    return !query || (item && (item.name + ' ' + item.storeName).toLocaleLowerCase().includes(query))
+  })
+})
+function clearExpired() {
+  if (window.confirm('确认移除所有已过取货时间的收藏？')) void clearExpiredFavorites()
+}
 const hasResults = computed(() => visibleOffers.value.length + visibleUnavailableIds.value.length > 0)
 
 watch(() => marketplace.offers, () => {
@@ -62,9 +74,10 @@ function showDetails(offer: FoodOffer) { selectedOffer.value = offer; quantity.v
         <LiquidTabs :model-value="tab" :options="tabOptions" aria-label="筛选收藏" @update:model-value="setTab" />
         <label class="search-box favorites-search"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" placeholder="搜索收藏" aria-label="搜索收藏" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除收藏搜索" @click="searchText = ''"><AppIcon name="close" :size="16" replay /></button></label>
       </div>
+      <button v-if="expiredCount && tab !== 'available' && !searchText" class="text-action" :disabled="marketplace.busy" type="button" @click="clearExpired">清理过期收藏（{{ expiredCount }}）</button>
       <div v-if="hasResults" class="favorites-list">
         <OfferCard v-for="offer in visibleOffers" :key="offer.id" :offer="offer" favorite layout="saved" @favorite="toggleFavorite" @details="showDetails" />
-        <article v-for="id in visibleUnavailableIds" :key="id" class="archived-favorite"><span class="archived-favorite-icon"><AppIcon name="heart" :size="24" :stroke="1.4" /></span><div><h3>已结束销售</h3></div><button type="button" class="favorite-toggle is-favorite" aria-label="取消已结束商品的收藏" :disabled="marketplace.busy" @click="toggleFavorite(id)"><AppIcon name="heartFilled" :size="19" replay /></button></article>
+        <article v-for="id in visibleUnavailableIds" :key="id" class="archived-favorite"><span class="archived-favorite-icon"><AppIcon name="heart" :size="24" :stroke="1.4" /></span><div><h3>{{ archived.get(id)?.name || '已结束销售' }}</h3><small v-if="archived.has(id)">{{ archived.get(id)?.storeName }} · {{ archived.get(id)?.expired ? '取货已截止' : '已下架' }}</small></div><button type="button" class="favorite-toggle is-favorite" :aria-label="'取消收藏' + (archived.get(id)?.name || '已结束商品')" :disabled="marketplace.busy" @click="toggleFavorite(id)"><AppIcon name="heartFilled" :size="19" replay /></button></article>
       </div>
       <section v-else class="favorites-empty">
         <span class="empty-feature-icon"><AppIcon name="heart" :size="34" :stroke="1.4" /></span>

@@ -1,6 +1,6 @@
 package cn.shihui;
 
-import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -49,9 +49,13 @@ class Database {
                 upper = false;
               }
             }
-            Object value = rs.getMetaData().getColumnType(i) == java.sql.Types.CLOB
-                ? rs.getString(i) : rs.getObject(i);
-            row.put(key.toString(), value instanceof Timestamp ts ? ts.toLocalDateTime() : value);
+            Object value = switch (rs.getMetaData().getColumnType(i)) {
+              case Types.CLOB -> rs.getString(i);
+              // Business times are local to the configured database session.
+              case Types.TIMESTAMP -> rs.getObject(i, LocalDateTime.class);
+              default -> rs.getObject(i);
+            };
+            row.put(key.toString(), value);
           }
           return row;
         },

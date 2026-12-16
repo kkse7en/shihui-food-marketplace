@@ -4,13 +4,6 @@ import '@fontsource-variable/noto-sans-sc'
 import '@fontsource-variable/noto-serif-sc'
 import '@fontsource-variable/fraunces'
 import App from './App.vue'
-import HomeView from './views/HomeView.vue'
-import FavoritesView from './views/FavoritesView.vue'
-import OrdersView from './views/OrdersView.vue'
-import SellerView from './views/SellerView.vue'
-import AdminView from './views/AdminView.vue'
-import CartView from './views/CartView.vue'
-import ProfileView from './views/ProfileView.vue'
 import './style.css'
 import './styles/icons.css'
 import './styles/storefront.css'
@@ -19,8 +12,16 @@ import './styles/marks.css'
 import './styles/interactions.css'
 import { reveal } from './reveal'
 import { activeRole, initializeMarketplace, marketplace } from './store/marketplace'
-const AuthView = () => import('./views/AuthView.vue')
 import { roleHome } from './auth'
+
+const AuthView = () => import('./views/AuthView.vue')
+const HomeView = () => import('./views/HomeView.vue')
+const FavoritesView = () => import('./views/FavoritesView.vue')
+const OrdersView = () => import('./views/OrdersView.vue')
+const CartView = () => import('./views/CartView.vue')
+const ProfileView = () => import('./views/ProfileView.vue')
+const SellerView = () => import('./views/SellerView.vue')
+const AdminView = () => import('./views/AdminView.vue')
 
 const router = createRouter({
   history: createWebHistory(),

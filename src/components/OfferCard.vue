@@ -29,7 +29,7 @@ const pickupDateLabel = computed(() => formatPickupDate(props.offer.pickupDate))
     <div class="offer-copy">
       <div class="offer-meta"><span class="offer-category">{{ offer.storeName }}</span><span class="offer-unit">{{ offer.unit }}</span></div>
       <h3 class="offer-title">{{ offer.name }}</h3>
-      <span class="pickup-line" :title="`${offer.pickupDate} ${offer.pickupStart}—${offer.pickupEnd} 到店自提`"><AppIcon name="clock" :size="13" /><span>{{ current ? `${pickupDateLabel} ${offer.pickupEnd} 前取` : '本次销售已结束' }}</span></span>
+      <span class="pickup-line" :title="`${offer.pickupDate} ${offer.pickupStart}—${offer.pickupEnd} 到店自提`"><AppIcon name="clock" :size="13" /><span>{{ current ? `${pickupDateLabel} ${offer.pickupStart}–${offer.pickupEnd}` : '本次销售已结束' }}</span></span>
       <div class="offer-bottom">
         <div class="price-line"><strong>¥{{ offer.price.toFixed(2) }}</strong><del v-if="discount" class="sketch-strike">¥{{ offer.originalPrice.toFixed(2) }}</del></div>
         <button class="add-offer" type="button" :aria-label="`查看${offer.name}的取货和加袋选项`">

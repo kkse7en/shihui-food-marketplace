@@ -4,7 +4,7 @@
   /* Type — one scale for the whole app. Everything below the base layer
      reads from these, so a size never gets invented inside a component.
      中文标题走衬线（宋），正文与控件走黑体，数字与拉丁走 Fraunces。 */
-  --font-ui: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-ui: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC Variable', sans-serif;
   --font-serif: 'Noto Serif SC Variable', 'Songti SC', 'STSong', serif;
   --font-display: 'Fraunces Variable', 'Noto Serif SC Variable', 'Songti SC', serif;
 

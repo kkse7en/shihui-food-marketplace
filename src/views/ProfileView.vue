@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '../icons/AppIcon.vue'
 import { useDialog } from '../composables/useDialog'
 import { roleHome, roleNames } from '../auth'
-import { activeRole, cartCount, customerOrders, favoriteIds, guestRole, marketplace, pushToast, saveProfile, signOut } from '../store/marketplace'
+import { activeRole, cartCount, orderCount, favoriteIds, guestRole, marketplace, pushToast, saveProfile, signOut } from '../store/marketplace'
 import type { IconName } from '../icons'
 
 const router = useRouter()
@@ -19,7 +19,7 @@ const credentialsChanged = computed(() => form.username.trim().toLowerCase() !==
 const links = computed<{ path: string; label: string; icon: IconName; count?: number }[]>(() => {
   if (activeRole.value === 'CUSTOMER') return [
     { path: '/favorites', label: '我的收藏', icon: 'heart', count: favoriteIds.value.length },
-    { path: '/orders', label: '我的订单', icon: 'clipboardCheck', count: customerOrders.value.length },
+    { path: '/orders', label: '我的订单', icon: 'clipboardCheck', count: orderCount.value },
     { path: '/cart', label: '购物袋', icon: 'shoppingBag', count: cartCount.value },
   ]
   if (activeRole.value === 'MERCHANT') return [{ path: '/seller', label: '商家工作台', icon: 'store' }]

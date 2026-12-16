@@ -1,5 +1,5 @@
 /* ==========================================================================
-   拾惠 · 登录页（React 面板）
+   拾惠 · 登录页
    奶油纸底 + 墨结构 + 一片叶：左侧品牌陈述，右侧白卡表单。
    三档身份共用同一抹绿，只靠文案与图标区分；主按钮全站统一为亮叶 + 墨字。
    ========================================================================== */
@@ -181,6 +181,7 @@
 
 /* ---- 身份选择器：平底奶油槽 + 白胶囊，与全站标签同一套外观 ---- */
 .auth-role-picker {
+  --lens-inset: 4px;
   position: relative;
   margin: 20px 0 22px;
   padding: 4px;
@@ -194,21 +195,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.auth-role-lens {
-  position: absolute;
-  z-index: 0;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 16px) / 3);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  /* 拖动中由 --role-pos 跟手（含两端阻尼），松手后交给 --role-index 弹簧落位 */
-  transform: translate3d(calc(var(--role-pos, var(--role-index)) * (100% + 4px)), 0, 0) scaleX(var(--role-scale, 1));
-  transition: transform .46s var(--ease-spring);
-  contain: layout style;
-}
+
 .auth-role-picker label {
   position: relative;
   z-index: 1;
@@ -419,5 +406,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .auth-shell { animation: none; }
-  .auth-role-picker label, .auth-role-lens, .entry-form input, .auth-submit { transition: none !important; }
+  .auth-role-picker label, .auth-role-picker .switch-lens, .entry-form input, .auth-submit { transition: none !important; }
 }

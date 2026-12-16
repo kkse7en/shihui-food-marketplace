@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { addCategory, deleteCategory, guestRole, isOfferCurrent, marketplace, pushToast, reviewApplication, updateCategory } from '../store/marketplace'
+import { addCategory, deleteCategory, guestRole, marketplace, pushToast, reviewApplication, updateCategory } from '../store/marketplace'
 import AppIcon from '../icons/AppIcon.vue'
 import AccessGate from '../components/AccessGate.vue'
 import { formatDateTime } from '../utils/format'
@@ -18,15 +18,22 @@ const demoCategories = ref<FoodCategory[]>([
   { id: 'deli', name: '熟食', description: '到店自提的熟食' },
 ])
 const demoApplications = ref<MerchantApplication[]>([{
-  id: 'demo-bakery', shopName: '麦香面包房', contactName: '周店长', phone: '138 0000 0000',
+  id: 'demo-bakery', revision: 1, shopName: '麦香面包房', contactName: '周店长', phone: '138 0000 0000',
   categoryId: 'bakery', address: '示例路 18 号', status: 'pending', note: '', submittedAt: new Date().toISOString(),
 }])
 const categories = computed(() => demo.value ? demoCategories.value : marketplace.categories)
 const applications = computed(() => demo.value ? demoApplications.value : marketplace.applications)
-const offers = computed(() => demo.value ? [] : marketplace.offers)
-const waitingOrders = computed(() => marketplace.orders.filter((order) => order.status === 'pending').length)
-const activeOffers = computed(() => offers.value.filter((offer) => offer.status === 'active' && offer.stock > 0 && isOfferCurrent(offer)).length)
+const waitingOrders = computed(() => marketplace.dashboard?.pending ?? 0)
+const activeOffers = computed(() => marketplace.dashboard?.active ?? 0)
+const pendingOnly = ref(false)
+const visibleApplications = computed(() => applications.value
+  .filter(item => !pendingOnly.value || item.status === 'pending')
+  .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')))
 function applicationStatusLabel(status: string) { return status === 'pending' ? '等待审核' : status === 'revision' ? '待补充资料' : '已通过' }
+
+function reviewKey(application: MerchantApplication) {
+  return application.id + '-' + application.revision
+}
 
 async function approve(application: MerchantApplication) {
   await review(application, 'approved', '入驻申请已通过，可以开始发布今日余量。')
@@ -37,13 +44,13 @@ async function requestRevision(application: MerchantApplication) {
 }
 
 async function review(application: MerchantApplication, status: 'approved' | 'revision', fallbackNote: string) {
-  const note = applicationNotes[application.id]?.trim() || fallbackNote
+  const note = applicationNotes[reviewKey(application)]?.trim() || fallbackNote
   if (demo.value) {
     Object.assign(application, { status, note })
     pushToast('审核结果已更新')
     return
   }
-  await reviewApplication(application.id, status, note)
+  await reviewApplication(application.id, application.revision, status, note)
 }
 
 async function addNewCategory() {
@@ -76,8 +83,8 @@ async function saveCategory(id: CategoryId) {
 }
 
 function categoryIsUsed(id: CategoryId) {
-  return offers.value.some((offer) => offer.categoryId === id)
-    || (demo.value && demoApplications.value.some(application => application.categoryId === id))
+  const category = categories.value.find(item => item.id === id)
+  return !!category?.offerCount || !!category?.applicationCount || applications.value.some(a => a.categoryId === id)
 }
 
 function removeCategory(category: FoodCategory) {
@@ -107,20 +114,20 @@ function removeCategory(category: FoodCategory) {
     </div>
 
     <section class="admin-section" aria-labelledby="applications-heading">
-      <header class="section-heading seller-section-heading"><div><h2 id="applications-heading">入驻审核</h2></div><span class="admin-section-count"><AppIcon name="store" :size="15" /> {{ applications.length }} 条申请</span></header>
-      <article v-for="application in applications" :key="application.id" class="application-review-card" v-reveal>
+      <header class="section-heading seller-section-heading"><div><h2 id="applications-heading">入驻审核</h2></div><label class="cart-select"><input type="checkbox" v-model="pendingOnly" />只看待审核</label></header>
+      <article v-for="application in visibleApplications" :key="reviewKey(application)" class="application-review-card" v-reveal>
         <div class="review-card-main">
           <div class="review-shop-mark">{{ application.shopName.slice(0, 1) }}</div>
           <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>{{ formatDateTime(application.submittedAt) }} 提交</small></div>
         </div>
         <p v-if="application.note" class="review-note" :class="`review-note-${application.status}`"><AppIcon v-if="application.status === 'approved'" name="confirm" :size="15" /><AppIcon v-else name="alert" :size="15" /> {{ application.note }}</p>
         <div v-if="application.status === 'pending'" class="review-actions">
-          <label class="field-label">审核备注<input v-model.trim="applicationNotes[application.id]" maxlength="100" placeholder="补充说明或待修改项" /></label>
+          <label class="field-label">审核备注<input v-model.trim="applicationNotes[reviewKey(application)]" maxlength="100" placeholder="补充说明或待修改项" /></label>
           <div><button class="text-action danger-action" type="button" @click="requestRevision(application)" :disabled="marketplace.busy">要求补充</button><button class="button button-primary" type="button" @click="approve(application)" :disabled="marketplace.busy"><AppIcon name="confirm" :size="15" /> 通过申请</button></div>
         </div>
         <div v-else-if="application.status === 'approved'" class="review-approved"><AppIcon name="confirm" :size="15" /> 已审核通过，商家工作台已开放。</div>
       </article>
-      <div v-if="!applications.length" class="admin-empty-inline"><AppIcon name="clipboardCheck" :size="21" /><span>暂时没有待审核的商家申请。</span></div>
+      <div v-if="!visibleApplications.length" class="admin-empty-inline"><AppIcon name="clipboardCheck" :size="21" /><span>暂时没有待审核的商家申请。</span></div>
     </section>
 
     <section class="admin-section category-admin-section" aria-labelledby="categories-heading">
@@ -135,8 +142,8 @@ function removeCategory(category: FoodCategory) {
           <span class="category-order">{{ (index + 1).toString().padStart(2, '0') }}</span>
           <template v-if="editingCategoryId !== category.id">
             <div class="category-admin-name"><strong>{{ category.name }}</strong><span>{{ category.description }}</span></div>
-            <span class="category-usage"><AppIcon name="folder" :size="14" /> {{ offers.filter((offer) => offer.categoryId === category.id).length }} 件商品</span>
-            <div class="category-admin-actions"><button class="icon-action" type="button" @click="startCategoryEdit(category)">编辑</button><button class="icon-action icon-action-danger" type="button" :disabled="categoryIsUsed(category.id)" :title="categoryIsUsed(category.id) ? '分类下还有商品，不能删除' : '删除分类'" :aria-label="`删除${category.name}分类`" @click="removeCategory(category)"><AppIcon name="trash" :size="15" replay /></button></div>
+            <span class="category-usage"><AppIcon name="folder" :size="14" /> {{ category.offerCount ?? 0 }} 件商品</span>
+            <div class="category-admin-actions"><button class="icon-action" type="button" @click="startCategoryEdit(category)">编辑</button><button class="icon-action icon-action-danger" type="button" :disabled="categoryIsUsed(category.id)" :title="categoryIsUsed(category.id) ? '商品或商家申请正在使用这个分类' : '删除分类'" :aria-label="`删除${category.name}分类`" @click="removeCategory(category)"><AppIcon name="trash" :size="15" replay /></button></div>
           </template>
           <form v-else class="category-edit-form" @submit.prevent="saveCategory(category.id)">
             <label class="sr-only" :for="`category-name-${index}`">分类名称</label><input :id="`category-name-${index}`" v-model.trim="categoryDraft.name" required maxlength="18" />

@@ -68,7 +68,9 @@ $initFile = Join-Path $localRoot 'mysql-init.sql'
 if (Test-Path $initFile) { Remove-Item -LiteralPath $initFile }
 Write-Host 'Local MySQL ready: 127.0.0.1:3307 / shihui'
 if ($DatabaseOnly) { return }
-if (-not (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue)) {
+$apiPort = if ($env:API_PORT) { [int]$env:API_PORT } else { 8080 }
+$healthUrl = "http://127.0.0.1:$apiPort/api/health"
+if (-not (Get-NetTCPConnection -LocalPort $apiPort -State Listen -ErrorAction SilentlyContinue)) {
     $backendRoot = Join-Path $projectRoot 'backend'
     $jarPath = Join-Path $backendRoot 'target/shihui-api-0.2.0.jar'
     if (-not (Test-Path $jarPath)) { throw 'Build backend first: cd backend; .\mvnw.cmd package' }
@@ -77,10 +79,10 @@ if (-not (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction Silent
 $healthy = $false
 for ($i = 0; $i -lt 40; $i++) {
     try {
-        $health = Invoke-RestMethod 'http://127.0.0.1:8080/api/health' -TimeoutSec 2
+        $health = Invoke-RestMethod $healthUrl -TimeoutSec 2
         if ($health.status -eq 'ok' -and $health.database -eq 'connected') { $healthy = $true; break }
     } catch { Start-Sleep -Milliseconds 500 }
 }
 if (-not $healthy) { throw 'Backend did not become ready. See .local/api.log and .local/api-error.log.' }
-Write-Host 'Backend ready: http://127.0.0.1:8080/api/health'
+Write-Host "Backend ready: $healthUrl"
 Write-Host 'Start the frontend with npm run dev.'

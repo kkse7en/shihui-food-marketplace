@@ -36,6 +36,7 @@ record ApplicationInput(
     @NotBlank @Size(max = 120) String address) {}
 
 record ReviewInput(
+    @NotNull @Min(1) Integer revision,
     @Pattern(regexp = "approved|revision") @NotBlank String status,
     @NotBlank @Size(max = 200) String note) {}
 
@@ -56,11 +57,23 @@ record OfferInput(
     @Pattern(regexp = "active|hidden|draft") String status,
     @Min(0) Long version) {}
 
+record ExpectedOffer(
+    @NotBlank @Size(max = 60) String name,
+    @NotBlank @Size(max = 30) String unit,
+    @NotBlank @Size(max = 10) String pickupDate,
+    @NotBlank @Size(max = 5) String pickupStart,
+    @NotBlank @Size(max = 5) String pickupEnd) {}
+
 record OrderLineInput(
     @NotBlank @Size(max = 40) String offerId,
     @NotNull @Min(1) @Max(100000) Integer quantity,
     @DecimalMin("0.01") @DecimalMax("999999.99") @Digits(integer = 6, fraction = 2)
-        BigDecimal expectedPrice) {
+        BigDecimal expectedPrice,
+    @Valid ExpectedOffer expectedOffer) {
+  OrderLineInput(String offerId, Integer quantity, BigDecimal price) {
+    this(offerId, quantity, price, null);
+  }
+
   OrderLineInput(String offerId, Integer quantity) {
     this(offerId, quantity, null);
   }

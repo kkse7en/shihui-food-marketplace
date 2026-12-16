@@ -1,11 +1,18 @@
 import { computed, reactive, ref } from 'vue'
 import { api, ApiError, clearCsrf } from '../api'
-import type { Account, CartLine, CategoryId, FoodCategory, FoodOffer, MerchantApplication, MerchantStatus, Notification, PickupOrder, ToastMessage } from '../types'
+import { bag, switchBag } from './cart'
+import { quote, termsChanged } from '../utils/checkout'
+import type { Account, CategoryId, FoodCategory, FoodOffer, MerchantApplication, MerchantStatus, Notification, PickupOrder, ToastMessage } from '../types'
 
 interface ServerState {
   offers: FoodOffer[]
   favorites: string[]
+  archivedFavorites: { id: string; name: string; storeName: string; expired: boolean }[]
   orders: PickupOrder[]
+  orderCounts: Record<string, number>
+  historyCursor: string | null
+  dashboard: { pending: number; active: number } | null
+  unreadTotal: number
   application: MerchantApplication | null
   applications: MerchantApplication[]
   merchantStatus: MerchantStatus
@@ -16,43 +23,43 @@ interface ServerState {
   reviewSession: boolean
 }
 export const marketplace = reactive<ServerState & {
-  cart: CartLine[]; toasts: ToastMessage[]; authOpen: boolean;
+  toasts: ToastMessage[]; authOpen: boolean;
   lastOrderId: string | null; loaded: boolean; loading: boolean; busy: boolean; error: string; connected: boolean
 }>({
-  offers: [], favorites: [], orders: [], application: null, applications: [], merchantStatus: 'none',
-  storeId: null, categories: [], notifications: [], user: null, reviewSession: false, cart: [], toasts: [],
+  offers: [], favorites: [], archivedFavorites: [], orders: [], orderCounts: {}, application: null, applications: [], merchantStatus: 'none',
+  storeId: null, categories: [], notifications: [], user: null, reviewSession: false, historyCursor: null, dashboard: null, unreadTotal: 0, toasts: [],
   authOpen: false, lastOrderId: null, loaded: false, loading: false, busy: false, error: '', connected: false,
 })
 const savedGuestRole = sessionStorage.getItem('shihui-guest')
 export const guestRole = ref<Account['role'] | null>(
   savedGuestRole === 'CUSTOMER' || savedGuestRole === 'MERCHANT' || savedGuestRole === 'ADMIN' ? savedGuestRole : null,
 )
-const guestFavorites = ref<string[]>([])
+if (guestRole.value === 'CUSTOMER') switchBag('guest')
 export const activeRole = computed(() => marketplace.user?.role ?? guestRole.value)
-export const favoriteIds = computed(() => guestRole.value === 'CUSTOMER' ? guestFavorites.value : marketplace.favorites)
+export const favoriteIds = computed(() => guestRole.value === 'CUSTOMER' ? bag.guestFavorites : marketplace.favorites)
 
 export function setGuestRole(role: Account['role'] | null) {
   if (guestRole.value === role) return
   guestRole.value = role
-  marketplace.cart = []
+  switchBag(role === 'CUSTOMER' ? 'guest' : null)
   marketplace.toasts = []
-  guestFavorites.value = []
   if (role) sessionStorage.setItem('shihui-guest', role)
   else sessionStorage.removeItem('shihui-guest')
 }
 
-export const cartCount = computed(() => marketplace.cart.reduce((sum, line) => sum + line.quantity, 0))
+export const cartCount = computed(() => bag.lines.reduce((sum, line) => sum + line.quantity, 0))
 const maxOrderLines = 30
-const currentTime = ref(Date.now())
+export const currentTime = ref(Date.now())
 export function isOfferCurrent(offer: FoodOffer) { return Date.parse(`${offer.pickupDate}T${offer.pickupEnd}:00+08:00`) > currentTime.value }
 export const availableOffers = computed(() => marketplace.offers.filter(o => o.status === 'active' && o.stock > 0 && isOfferCurrent(o)))
-export const customerOrders = computed(() => marketplace.orders.filter(o => o.userId === marketplace.user?.id))
-export const unreadCount = computed(() => marketplace.notifications.filter(n => !n.isRead).length)
+export const orderCount = computed(() => Object.values(marketplace.orderCounts).reduce((sum, n) => sum + n, 0))
+export const customerOrders = computed(() => allOrders.value.filter(o => o.userId === marketplace.user?.id))
+export const unreadCount = computed(() => marketplace.unreadTotal)
 
 let toastId = 0
 export function pushToast(message: string, tone: ToastMessage['tone'] = 'success') {
   const id = ++toastId
-  marketplace.toasts.push({ id, message, tone })
+  marketplace.toasts = [{ id, message, tone }]
   window.setTimeout(() => { marketplace.toasts = marketplace.toasts.filter(t => t.id !== id) }, 4500)
 }
 
@@ -61,7 +68,27 @@ let sessionUser: string | null = null
 let refreshPromise: Promise<void> | null = null
 let refreshAgain = false
 let initialized = false
-let orderRequest: { serialized: string; key: string } | null = null
+const history = ref<PickupOrder[]>([])
+const olderCursor = ref<string | null>(null)
+export const allOrders = computed(() => {
+  const ids = new Set(marketplace.orders.map(order => order.id))
+  return [...marketplace.orders, ...history.value.filter(order => !ids.has(order.id))]
+})
+export const moreOrders = computed(() => history.value.length ? olderCursor.value : marketplace.historyCursor)
+export const historyBusy = ref(false)
+export async function loadHistory() {
+  const user = marketplace.user?.id
+  if (!user || historyBusy.value || !moreOrders.value) return
+  historyBusy.value = true
+  try {
+    const page = await api<{ orders: PickupOrder[]; next: string | null }>(
+      '/orders/history?before=' + encodeURIComponent(moreOrders.value))
+    if (user !== marketplace.user?.id) return
+    history.value.push(...page.orders)
+    olderCursor.value = page.next
+  } catch { pushToast('无法加载历史订单，请重试', 'error') }
+  finally { historyBusy.value = false }
+}
 
 function requestId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -90,17 +117,42 @@ export function refreshState(): Promise<void> {
         const oldUser = marketplace.user?.id
         const known = new Set(marketplace.notifications.map(n => n.id))
         const sameUser = oldUser === state.user?.id
-        if (marketplace.loaded && sameUser) {
+        if (marketplace.loaded && sameUser && !marketplace.busy) {
           const fresh = state.notifications.filter(n => !known.has(n.id) && !n.isRead)
           if (fresh.length) pushToast(fresh[0]!.title, 'info')
         }
-        Object.assign(marketplace, state, { loaded: true, loading: false, error: '' })
-        if (state.user && guestRole.value) {
-          const guestCart = guestRole.value === 'CUSTOMER' && state.user.role === 'CUSTOMER' ? marketplace.cart : []
-          setGuestRole(null)
-          marketplace.cart = guestCart
+        if (sameUser && history.value.length) {
+          const knownIds = new Set([...state.orders, ...history.value].map(o => o.id))
+          const displaced = marketplace.orders.filter(o => !knownIds.has(o.id) && !['ready', 'pending'].includes(o.status))
+          history.value.unshift(...displaced)
         }
-        if (!sameUser && oldUser) { marketplace.cart = []; marketplace.lastOrderId = null; marketplace.toasts = []; orderRequest = null }
+        Object.assign(marketplace, state, { loaded: true, loading: false, error: '' })
+        if (!sameUser || (state.user && guestRole.value)) {
+          const transfer = guestRole.value === 'CUSTOMER' && state.user?.role === 'CUSTOMER'
+          const favorites = transfer ? bag.guestFavorites : []
+          switchBag(state.user?.role === 'CUSTOMER' ? state.user.id : null, transfer)
+          guestRole.value = null
+          sessionStorage.removeItem('shihui-guest')
+          marketplace.lastOrderId = null
+          marketplace.toasts = []
+          history.value = []
+          olderCursor.value = null
+          for (const id of favorites) {
+            if (!state.favorites.includes(id) && state.offers.some(o => o.id === id)) {
+              try {
+                await api('/favorites/' + encodeURIComponent(id), 'PUT')
+                marketplace.favorites.push(id)
+              } catch { pushToast('部分游客收藏未能同步，请重新收藏', 'info') }
+            }
+          }
+        }
+        if (!bag.pending) {
+          const offers = new Map(state.offers.map(o => [o.id, o]))
+          for (const line of bag.lines) {
+            const offer = offers.get(line.offerId)
+            if (!offer || offer.stock < line.quantity || !isOfferCurrent(offer)) line.selected = false
+          }
+        }
         const nextUser = state.user?.id ?? null
         if (nextUser !== sessionUser) { sessionUser = nextUser; connect() }
       } catch (error) {
@@ -115,9 +167,15 @@ export function refreshState(): Promise<void> {
 export function initializeMarketplace(): Promise<void> {
   if (initialized) return refreshPromise ?? Promise.resolve()
   initialized = true; marketplace.loading = true
-  window.setInterval(() => { currentTime.value = Date.now() }, 1000)
+  window.setInterval(() => {
+    const now = Date.now()
+    if (Math.floor(now / 60000) !== Math.floor(currentTime.value / 60000)) currentTime.value = now
+  }, 1000)
   const ready = refreshState()
-  window.setInterval(() => { if (!document.hidden) void refreshState() }, 15000)
+  let tick = 0
+  window.setInterval(() => {
+    if (!document.hidden && (!marketplace.connected || ++tick % 4 === 0)) void refreshState()
+  }, 15000)
   window.addEventListener('online', () => { void refreshState() })
   window.addEventListener('pagehide', () => {
     stream?.close()
@@ -143,8 +201,15 @@ async function mutate<T>(path: string, method: string, body: unknown, message: s
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       stream?.close(); stream = null; sessionUser = null
-      Object.assign(marketplace, { user: null, orders: [], favorites: [], notifications: [], application: null, applications: [], storeId: null, merchantStatus: 'none', cart: [], connected: false, authOpen: true })
-      orderRequest = null
+      Object.assign(marketplace, { user: null, orders: [], orderCounts: {}, favorites: [], archivedFavorites: [], notifications: [], application: null, applications: [], storeId: null, merchantStatus: 'none', unreadTotal: 0, dashboard: null, historyCursor: null, connected: false, authOpen: true })
+      history.value = []; switchBag(null)
+    }
+    if (path === '/orders/checkout') {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) bag.pending = null
+      else {
+        pushToast('预订结果尚未确认，请用原请求重试', 'info')
+        return null
+      }
     }
     pushToast(error instanceof Error ? error.message : '操作失败，请重试', 'error')
     if (error instanceof ApiError && error.status === 409) await refreshState()
@@ -180,11 +245,15 @@ export async function signOut() {
   if (done) clearCsrf()
 }
 
+export async function clearExpiredFavorites() {
+  await mutate('/favorites/expired', 'DELETE', undefined, '已清理过期收藏')
+}
+
 export async function toggleFavorite(id: string) {
   if (guestRole.value === 'CUSTOMER') {
-    guestFavorites.value = guestFavorites.value.includes(id)
-      ? guestFavorites.value.filter(item => item !== id)
-      : [...guestFavorites.value, id]
+    bag.guestFavorites = bag.guestFavorites.includes(id)
+      ? bag.guestFavorites.filter(item => item !== id)
+      : [...bag.guestFavorites, id]
     return
   }
   if (!marketplace.user) { marketplace.authOpen = true; return }
@@ -193,24 +262,26 @@ export async function toggleFavorite(id: string) {
 }
 
 export function addToCart(offer: FoodOffer, quantity = 1) {
+  if (bag.pending) { pushToast('请先在购物袋核对上次预订结果', 'info'); return false }
   if (marketplace.busy) return false
   if (!Number.isInteger(quantity) || quantity < 1 || offer.status !== 'active' || !isOfferCurrent(offer) || offer.stock < quantity) { pushToast('这份余量已售罄或不在可售时间内', 'error'); return false }
-  const line = marketplace.cart.find(l => l.offerId === offer.id)
+  const line = bag.lines.find(l => l.offerId === offer.id)
   if (line) {
     if (line.quantity + quantity > offer.stock) { pushToast('已达到当前可预订数量', 'error'); return false }
     line.quantity += quantity
+    line.selected = true
   } else {
-    if (marketplace.cart.length >= maxOrderLines) {
+    if (bag.lines.length >= maxOrderLines) {
       pushToast('购物袋最多放 30 种商品，请先提交或移除部分商品。', 'info')
       return false
     }
-    marketplace.cart.push({ offerId: offer.id, quantity })
+    bag.lines.push({ offerId: offer.id, quantity, selected: true, ...quote(offer) })
   }
   return true
 }
 export function setCartQuantity(id: string, quantity: number) {
-  if (marketplace.busy) return
-  const line = marketplace.cart.find(item => item.offerId === id)
+  if (marketplace.busy || bag.pending) return
+  const line = bag.lines.find(item => item.offerId === id)
   if (!line || !Number.isInteger(quantity)) return
   if (quantity < 1) { removeFromCart(id); return }
   if (quantity > line.quantity) {
@@ -223,38 +294,47 @@ export function setCartQuantity(id: string, quantity: number) {
   line.quantity = quantity
 }
 export function removeFromCart(id: string) {
-  if (!marketplace.busy) marketplace.cart = marketplace.cart.filter(line => line.offerId !== id)
+  if (!marketplace.busy && !bag.pending) bag.lines = bag.lines.filter(line => line.offerId !== id)
 }
-export async function createOrder(offerIds: string[]) {
+export async function createOrder() {
   const user = marketplace.user
   if (!user) { marketplace.authOpen = true; return null }
   if (marketplace.busy) return null
-  const selected = new Set(offerIds)
-  const cartLines = marketplace.cart.filter(line => selected.has(line.offerId))
-  if (!cartLines.length) return null
-  const lines = cartLines.flatMap(line => {
-    const offer = marketplace.offers.find(item => item.id === line.offerId)
-    return offer ? [{ ...line, expectedPrice: offer.price }] : []
-  })
-  if (lines.length !== cartLines.length) {
-    pushToast('部分商品已结束销售，请调整购物袋后再预订。', 'error')
-    return null
+  if (!bag.pending) {
+    const selected = bag.lines.filter(line => line.selected)
+    if (!selected.length) return null
+    if (selected.length > maxOrderLines) {
+      pushToast('一次最多预订 30 种商品，请分次提交', 'info')
+      return null
+    }
+    for (const line of selected) {
+      const offer = marketplace.offers.find(item => item.id === line.offerId)
+      if (!offer || !isOfferCurrent(offer) || offer.stock < line.quantity || termsChanged(line, offer)) {
+        pushToast('商品信息已变化，请核对后再预订', 'error')
+        return null
+      }
+    }
+    bag.pending = {
+      requestKey: requestId(),
+      lines: selected.map(({ offerId, quantity, expectedPrice, expectedOffer }) =>
+        ({ offerId, quantity, expectedPrice, expectedOffer: { ...expectedOffer } })),
+    }
   }
-  const serialized = JSON.stringify(cartLines)
-  if (!orderRequest || orderRequest.serialized !== serialized) orderRequest = { serialized, key: requestId() }
-  const result = await mutate<{ ids: string[] }>('/orders/checkout', 'POST', { lines, requestKey: orderRequest.key }, '')
+  const request = bag.pending
+  const result = await mutate<{ ids: string[] }>('/orders/checkout', 'POST', request, '')
   if (result && marketplace.user?.id === user.id) {
-    marketplace.cart = marketplace.cart.filter(line => !selected.has(line.offerId))
+    const submitted = new Set(request.lines.map(line => line.offerId))
+    bag.lines = bag.lines.filter(line => !submitted.has(line.offerId))
+    bag.pending = null
     marketplace.lastOrderId = result.ids[0] ?? null
-    orderRequest = null
-    pushToast(result.ids.length > 1 ? `已提交 ${result.ids.length} 笔预订，等待商家确认` : '预订已送到小店，等商家确认。')
+    pushToast(marketplace.error ? '已提交预订，正在同步订单' : '已提交 ' + result.ids.length + ' 笔预订，等待商家确认')
   }
   return result
 }
 export async function updateOrderStatus(id: string, status: PickupOrder['status']) { return !!await mutate(`/orders/${id}/status`, 'PUT', { status }, '订单状态已更新') }
 export async function verifyPickupCode(id: string, code: string) { return !!await mutate(`/orders/${id}/verify`, 'POST', { code: code.trim() }, '取货核销完成') }
-export async function submitApplication(payload: Omit<MerchantApplication, 'id' | 'status' | 'note' | 'submittedAt'>) { return !!await mutate('/applications', 'POST', payload, '入驻申请已提交') }
-export async function reviewApplication(id: string, status: 'approved' | 'revision', note: string) { return !!await mutate(`/admin/applications/${id}`, 'PUT', { status, note }, '审核结果已发送给商家') }
+export async function submitApplication(payload: Omit<MerchantApplication, 'id' | 'revision' | 'status' | 'note' | 'submittedAt'>) { return !!await mutate('/applications', 'POST', payload, '入驻申请已提交') }
+export async function reviewApplication(id: string, revision: number, status: 'approved' | 'revision', note: string) { return !!await mutate(`/admin/applications/${id}`, 'PUT', { revision, status, note }, '审核结果已发送给商家') }
 export async function createOffer(payload: Omit<FoodOffer, 'id' | 'status' | 'version' | 'storeId'>) { return await mutate<{ id: string }>('/seller/offers', 'POST', payload, '今日余量已发布') }
 export async function updateOffer(id: string, patch: Partial<FoodOffer>) {
   const current = marketplace.offers.find(o => o.id === id)
@@ -265,4 +345,4 @@ export async function deleteOffer(id: string) { return !!await mutate(`/seller/o
 export async function deleteCategory(id: CategoryId) { return !!await mutate(`/admin/categories/${id}`, 'DELETE', undefined, '分类已删除') }
 export async function updateCategory(id: CategoryId, patch: Pick<FoodCategory, 'name' | 'description'>) { return !!await mutate(`/admin/categories/${id}`, 'PUT', patch, '分类信息已更新') }
 export async function addCategory(name: string, _id: CategoryId, description = '探索今日好食') { return !!await mutate('/admin/categories', 'POST', { name, description: description || '探索今日好食' }, '新分类已添加') }
-export async function readNotifications() { return !!await mutate('/notifications/read', 'PUT', undefined, '') }
+export async function readNotifications(through: number) { return !!await mutate('/notifications/read?through=' + through, 'PUT', undefined, '') }

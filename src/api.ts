@@ -21,7 +21,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, retry
   if (mutation && !csrfToken) await resetCsrf()
   const response = await fetch(`/api${path}`, {
     method, credentials: 'same-origin', cache: 'no-store',
-    ...(!mutation ? { signal: AbortSignal.timeout(10000) } : {}),
+    signal: AbortSignal.timeout(mutation ? 20000 : 10000),
     headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(mutation ? { 'X-CSRF-TOKEN': csrfToken } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })

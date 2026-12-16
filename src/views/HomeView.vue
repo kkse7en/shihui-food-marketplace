@@ -7,13 +7,14 @@ import HeroIllustration from '../components/HeroIllustration.vue'
 import OfferCard from '../components/OfferCard.vue'
 import OfferDetailsDialog from '../components/OfferDetailsDialog.vue'
 import LiquidTabs from '../components/LiquidTabs.vue'
-import { favoriteIds, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
+import { matchesPickup } from '../utils/checkout'
+import { currentTime, favoriteIds, marketplace, toggleFavorite, isOfferCurrent } from '../store/marketplace'
 import type { CategoryId, FoodOffer } from '../types'
 
 const categoryId = ref<CategoryId | ''>('')
 const searchText = ref('')
-const minPrice = ref('')
-const maxPrice = ref('')
+const minPrice = ref<number | ''>('')
+const maxPrice = ref<number | ''>('')
 const pickupSlot = ref('any')
 const sortOrder = ref('recommended')
 const inStockOnly = ref(true)
@@ -21,26 +22,38 @@ const filtersOpen = ref(false)
 const selectedOffer = ref<FoodOffer | null>(null)
 const detailQuantity = ref(1)
 
+const priceError = computed(() => {
+  const min = minPrice.value, max = maxPrice.value
+  if ((min !== '' && min < 0) || (max !== '' && max < 0)) return '价格不能低于零'
+  if (min !== '' && max !== '' && min > max) return '最低价格不能高于最高价格'
+  return ''
+})
+
 const offers = computed(() => {
+  if (priceError.value) return []
   const query = searchText.value.trim().toLocaleLowerCase()
   const result = marketplace.offers.filter((offer) => {
     if (offer.status !== 'active' || !isOfferCurrent(offer)) return false
     if (categoryId.value && offer.categoryId !== categoryId.value) return false
     if (inStockOnly.value && offer.stock < 1) return false
-    if (minPrice.value && offer.price < Number(minPrice.value)) return false
-    if (maxPrice.value && offer.price > Number(maxPrice.value)) return false
+    if (minPrice.value !== '' && offer.price < minPrice.value) return false
+    if (maxPrice.value !== '' && offer.price > maxPrice.value) return false
     if (query && !`${offer.name} ${offer.storeName} ${offer.description}`.toLocaleLowerCase().includes(query)) return false
-    if (pickupSlot.value === 'before19' && offer.pickupStart >= '19:00') return false
-    if (pickupSlot.value === 'after19' && offer.pickupEnd <= '19:00') return false
-    if (pickupSlot.value === 'after21' && offer.pickupEnd <= '21:00') return false
-    return true
+    return matchesPickup(offer, pickupSlot.value, currentTime.value)
   })
   if (sortOrder.value === 'price-asc') return [...result].sort((a, b) => a.price - b.price)
   if (sortOrder.value === 'price-desc') return [...result].sort((a, b) => b.price - a.price)
   if (sortOrder.value === 'ending') return [...result].sort((a, b) => `${a.pickupDate}T${a.pickupEnd}`.localeCompare(`${b.pickupDate}T${b.pickupEnd}`))
   return [...result].sort((a, b) => a.pickupDate.localeCompare(b.pickupDate) || Number(!!b.featured) - Number(!!a.featured) || a.price - b.price)
 })
-const activeFilters = computed(() => Number(!!categoryId.value) + Number(!!searchText.value) + Number(!!minPrice.value) + Number(!!maxPrice.value) + Number(pickupSlot.value !== 'any'))
+const activeFilters = computed(() => [
+  categoryId.value, searchText.value.trim(), minPrice.value !== '', maxPrice.value !== '',
+  pickupSlot.value !== 'any', !inStockOnly.value,
+].filter(Boolean).length)
+
+watch(() => marketplace.categories, categories => {
+  if (!categories.some(category => category.id === categoryId.value)) categoryId.value = ''
+})
 
 const chipItems = computed(() => [{ value: '', label: '全部' }, ...marketplace.categories.map(category => ({ value: category.id, label: category.name }))])
 
@@ -105,8 +118,8 @@ function resetFilters() {
 
       <Transition name="filter">
         <div v-if="filtersOpen" class="filter-panel">
-          <div class="price-filter"><label for="min-price">¥</label><input id="min-price" v-model="minPrice" aria-label="最低价格" type="number" min="0" step="1" placeholder="最低" /><span>—</span><input v-model="maxPrice" aria-label="最高价格" type="number" min="0" step="1" placeholder="最高" /><label for="min-price">元</label></div>
-          <label class="select-filter"><AppIcon name="clock" :size="15" /><select v-model="pickupSlot" aria-label="筛选取货时段"><option value="any">任意取货时段</option><option value="before19">19 点前可取</option><option value="after19">19 点后可取</option><option value="after21">21 点后可取</option></select><AppIcon name="chevronDown" :size="14" /></label>
+          <div class="price-filter"><label for="min-price">¥</label><input id="min-price" v-model="minPrice" aria-label="最低价格" type="number" min="0" step="0.01" inputmode="decimal" placeholder="最低" /><span>—</span><input id="max-price" v-model="maxPrice" aria-label="最高价格" type="number" min="0" step="0.01" inputmode="decimal" placeholder="最高" /><label for="max-price">元</label></div>
+          <label class="select-filter"><AppIcon name="clock" :size="15" /><select v-model="pickupSlot" aria-label="筛选取货时段"><option value="any">任意取货时段</option><option value="now">现在可取</option><option value="today">今天取货</option><option value="tomorrow">明天取货</option><option value="before19">19 点前可取</option><option value="after19">19 点后可取</option><option value="after21">21 点后可取</option></select><AppIcon name="chevronDown" :size="14" /></label>
           <label class="stock-filter"><input v-model="inStockOnly" type="checkbox" /><span class="fake-checkbox"><AppIcon name="confirm" :size="12" /></span><span>只看有货</span></label>
           <button v-if="activeFilters" class="clear-filter" type="button" @click="resetFilters">清除 <AppIcon name="close" :size="13" replay /></button>
         </div>
@@ -117,7 +130,7 @@ function resetFilters() {
       </div>
       <div v-else class="empty-results">
         <div class="empty-doodle"><CategoryIllustration :category-id="categoryId || 'fruit'" /></div>
-        <h3>暂时没有合适的好食</h3>
+        <h3 role="status">{{ priceError || '暂时没有合适的好食' }}</h3>
         <button class="button button-primary" type="button" @click="resetFilters"><span>再找找看</span><AppIcon name="arrowRight" :size="16" replay /></button>
       </div>
     </section>

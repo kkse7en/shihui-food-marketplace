@@ -1,5 +1,7 @@
-function shanghaiKey(offsetDays = 0) {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() + offsetDays * 86_400_000))
+const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
+
+export function shanghaiKey(offsetDays = 0, now = Date.now()) {
+  return dayFormat.format(new Date(now + offsetDays * 86_400_000))
 }
 
 function shanghaiParts(date: Date) {

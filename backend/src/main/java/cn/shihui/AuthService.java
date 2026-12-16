@@ -55,9 +55,14 @@ class AuthService {
     }
     String id = session == null ? null : (String) session.getAttribute("userId");
     if (id == null) return null;
+    if (request.getAttribute("currentActor") instanceof Actor cached && id.equals(cached.id()))
+      return cached;
     List<Map<String, Object>> found =
         db.rows("SELECT id,username,display_name,role,avatar FROM users WHERE id=?", id);
-    return found.isEmpty() ? null : actor(found.get(0));
+    if (found.isEmpty()) return null;
+    Actor current = actor(found.get(0));
+    request.setAttribute("currentActor", current);
+    return current;
   }
 
   Actor require(HttpServletRequest request) {

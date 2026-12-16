@@ -19,6 +19,7 @@ useDialog(computed(() => props.offer !== null), () => emit('close'))
 
 const track = ref<HTMLElement | null>(null)
 const nextAction = ref<HTMLButtonElement | null>(null)
+const failedImage = ref('')
 const added = ref(false)
 const travel = ref(0)
 const dragging = ref(false)
@@ -84,7 +85,8 @@ function release(event: PointerEvent) {
           <template v-else>
           <button class="icon-button detail-close" aria-label="关闭商品详情" type="button" @click="emit('close')"><AppIcon name="close" :size="20" replay /></button>
           <div class="detail-photo">
-            <OfferArtwork :offer="offer" />
+            <img v-if="offer.image?.startsWith('https://') && offer.image !== failedImage" :src="offer.image" :alt="offer.name" referrerpolicy="no-referrer" @error="failedImage = offer.image" />
+            <OfferArtwork v-else :offer="offer" />
           </div>
           <div class="detail-content">
             <h2>{{ offer.name }}</h2>
@@ -118,6 +120,7 @@ function release(event: PointerEvent) {
                 @click="event => { if (event.detail === 0) confirm() }"
               ><AppIcon name="arrowRight" :size="22" /></button>
             </div>
+            <button v-if="!unavailable" class="text-action bag-direct" type="button" @click="confirm">直接加入好食袋</button>
           </div>
           </template>
         </section>

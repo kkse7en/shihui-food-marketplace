@@ -3,6 +3,8 @@ export type OrderStatus = 'pending' | 'ready' | 'completed' | 'cancelled' | 'rej
 export type MerchantStatus = 'none' | 'pending' | 'approved' | 'revision'
 
 export interface FoodCategory {
+  offerCount?: number
+  applicationCount?: number
   id: CategoryId
   name: string
   description: string
@@ -33,6 +35,9 @@ export interface FoodOffer {
 }
 
 export interface CartLine {
+  selected: boolean
+  expectedPrice: number
+  expectedOffer: Pick<FoodOffer, 'name' | 'unit' | 'pickupDate' | 'pickupStart' | 'pickupEnd'>
   offerId: string
   quantity: number
 }
@@ -64,6 +69,7 @@ export interface PickupOrder {
 }
 
 export interface MerchantApplication {
+  revision: number
   id: string
   shopName: string
   contactName: string
@@ -90,6 +96,7 @@ export interface Account {
 }
 
 export interface Notification {
+  sequenceNo: number
   id: string
   title: string
   message: string

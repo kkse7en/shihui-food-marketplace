@@ -21,6 +21,10 @@ spring:
       maximum-pool-size: 10
   flyway:
     enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 2
   jackson:
     time-zone: Asia/Shanghai
   mvc:

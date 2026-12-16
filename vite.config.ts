@@ -1,12 +1,13 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import react from '@vitejs/plugin-react'
+
+const proxy = { '/api': { target: `http://127.0.0.1:${process.env.API_PORT || '8080'}`, changeOrigin: true } }
 
 export default defineConfig({
-  plugins: [vue(), react()],
+  plugins: [vue()],
   server: {
     host: '0.0.0.0',
-    proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true } },
+    proxy,
   },
-  preview: { proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true } } },
+  preview: { proxy },
 })

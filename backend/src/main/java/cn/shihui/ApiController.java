@@ -87,7 +87,7 @@ class ApiController {
   SseEmitter events(HttpServletRequest request, @RequestParam(defaultValue = "") String clientId) {
     AuthService.Actor user = auth.require(request);
     return hub.connect(
-        user.id(),
+        user.id(), user.role(),
         request.getSession().getId(),
         clientId.isEmpty() ? java.util.UUID.randomUUID().toString() : clientId);
   }
@@ -161,11 +161,30 @@ class ApiController {
     return Map.of("ok", true);
   }
 
+  @DeleteMapping("/favorites/expired")
+  @PreAuthorize("hasRole('CUSTOMER')")
+  Map<String, Boolean> clearExpiredFavorites(HttpServletRequest request) {
+    management.clearExpiredFavorites(auth.require(request));
+    return Map.of("ok", true);
+  }
+
   @DeleteMapping("/favorites/{id}")
   @PreAuthorize("hasRole('CUSTOMER')")
   Map<String, Boolean> unfavorite(@PathVariable String id, HttpServletRequest request) {
     management.favorite(auth.require(request), id, false);
     return Map.of("ok", true);
+  }
+
+  @GetMapping("/orders/history")
+  @PreAuthorize("hasAnyRole('CUSTOMER', 'MERCHANT')")
+  MarketplaceQuery.OrderPage history(@RequestParam String before, HttpServletRequest request) {
+    return query.orderPage(auth.require(request), before);
+  }
+
+  @GetMapping("/notifications")
+  @PreAuthorize("isAuthenticated()")
+  List<Map<String, Object>> notifications(@RequestParam long before, HttpServletRequest request) {
+    return query.notifications(auth.require(request), before);
   }
 
   @PostMapping("/orders")
@@ -201,8 +220,8 @@ class ApiController {
 
   @PutMapping("/notifications/read")
   @PreAuthorize("isAuthenticated()")
-  Map<String, Boolean> read(HttpServletRequest request) {
-    management.readNotifications(auth.require(request));
+  Map<String, Boolean> read(@RequestParam long through, HttpServletRequest request) {
+    management.readNotifications(auth.require(request), through);
     return Map.of("ok", true);
   }
 }
