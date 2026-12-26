@@ -167,12 +167,16 @@ class ManagementService {
     if (date.isAfter(db.now().toLocalDate().plusDays(7)))
       throw new ApiException(400, "最多提前 7 天发布余量");
     if (previous != null
-        && (!start.equals(previous.get("pickupStart")) || !end.equals(previous.get("pickupEnd")))
+        && (!start.equals(previous.get("pickupStart")) || !end.equals(previous.get("pickupEnd"))
+            || !input.name().trim().equals(previous.get("name"))
+            || !input.unit().trim().equals(previous.get("unit"))
+            || !input.categoryId().equals(previous.get("categoryId")))
         && db.count(
                 "SELECT COUNT(*) FROM order_lines l JOIN pickup_orders p ON p.id=l.order_id WHERE"
                     + " l.offer_id=? AND p.status IN ('pending','ready')",
                 id)
-            > 0) throw new ApiException(409, "有待取货订单时不能修改取货时段");
+            > 0)
+      throw new ApiException(409, "该批次仍有预订，不能修改名称、分类、规格或取货时段");
     String image = input.image() == null ? "" : input.image().trim();
     if (!image.isEmpty()) {
       URI uri = URI.create(image);

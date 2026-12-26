@@ -1065,4 +1065,59 @@ class MarketplaceIntegrationTest {
     assertThat(state(session).path("archivedFavorites")).isEmpty();
     assertThat(db.count("SELECT COUNT(*) FROM favorites WHERE offer_id=?", other)).isEqualTo(1);
   }
+
+  private OfferInput changedProduct(String name, String category, String unit, String end, long version) {
+    return new OfferInput(name, category, "限时自提", unit, new BigDecimal("13.00"),
+        new BigDecimal("36.00"), 7, "2026-10-22", "19:00", end, "", "active", version);
+  }
+
+  @Test
+  void pendingAndReadyOrdersKeepStockInTheirOriginalBatch() {
+    String product = "offer-bread-set";
+    String id = order(product);
+    for (String status : List.of("pending", "ready")) {
+      if (status.equals("ready")) orders.transition(merchant, id, "ready");
+      for (OfferInput edit : List.of(
+          changedProduct("抹茶蛋糕", "bakery", "3 件 / 袋", "20:30", 1L),
+          changedProduct("今日烘焙小满袋", "fruit", "3 件 / 袋", "20:30", 1L),
+          changedProduct("今日烘焙小满袋", "bakery", "1 件 / 袋", "20:30", 1L),
+          changedProduct("今日烘焙小满袋", "bakery", "3 件 / 袋", "20:31", 1L))) {
+        assertThatThrownBy(() -> management.saveOffer(merchant, product, edit))
+            .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status).isEqualTo(409));
+        assertThat(db.count("SELECT stock FROM offers WHERE id=?", product)).isEqualTo(2);
+      }
+    }
+    orders.transition(customer, id, "cancelled");
+    assertThat(db.count("SELECT stock FROM offers WHERE id=?", product)).isEqualTo(3);
+    management.saveOffer(merchant, product, changedProduct("抹茶蛋糕", "dessert", "1 件", "20:30", 2L));
+    assertThat(db.count("SELECT stock FROM offers WHERE id=?", product)).isEqualTo(7);
+  }
+
+  @Test
+  void saleTermsCanChangeWithoutRepricingExistingOrders() {
+    String id = order("offer-bread-set");
+    management.saveOffer(merchant, "offer-bread-set",
+        changedProduct("今日烘焙小满袋", "bakery", "3 件 / 袋", "20:30", 1L));
+    assertThat((BigDecimal) db.one("SELECT price FROM order_lines WHERE order_id=?", id).get("price"))
+        .isEqualByComparingTo("15.90");
+    assertThat((BigDecimal) db.one("SELECT price FROM offers WHERE id='offer-bread-set'").get("price"))
+        .isEqualByComparingTo("13.00");
+    orders.transition(merchant, id, "rejected");
+    assertThat(db.count("SELECT stock FROM offers WHERE id='offer-bread-set'")).isEqualTo(8);
+  }
+
+  @Test
+  void checkoutUsesCommonWindowAndSeparatesTouchingEndpoints() {
+    db.update("UPDATE offers SET store_id='demo-store-2' WHERE id IN ('offer-apple-box','offer-milk')");
+    db.update("UPDATE offers SET pickup_start=? WHERE id='offer-milk'", LocalDateTime.parse("2026-10-22T20:30"));
+    var input = new OrderInput(List.of(quoted("offer-apple-box", 1), quoted("offer-bread-set", 1),
+        quoted("offer-milk", 1)), UUID.randomUUID().toString());
+    assertThat(orders.checkout(customer, input)).hasSize(2);
+    var times = db.rows("SELECT pickup_start,pickup_end FROM pickup_orders ORDER BY pickup_start");
+    assertThat(Database.time(times.get(0), "pickupStart")).isEqualTo("2026-10-22T19:00:00");
+    assertThat(Database.time(times.get(0), "pickupEnd")).isEqualTo("2026-10-22T20:30:00");
+    assertThat(Database.time(times.get(1), "pickupStart")).isEqualTo("2026-10-22T20:30:00");
+    assertThat(orders.checkout(customer, input)).hasSize(2);
+    assertThat(db.count("SELECT COUNT(*) FROM order_lines")).isEqualTo(3);
+  }
 }
