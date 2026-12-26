@@ -2,7 +2,7 @@
  <modelVersion>4.0.0</modelVersion>
  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.5.13</version><relativePath/></parent>
  <groupId>cn.shihui</groupId><artifactId>shihui-api</artifactId><version>0.2.0</version><name>Shihui API</name>
- <properties><java.version>17</java.version></properties>
+ <properties><java.version>17</java.version><h2.scope>test</h2.scope></properties>
  <dependencies>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
@@ -13,7 +13,39 @@
   <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>runtime</scope></dependency>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
-  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
+  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>${h2.scope}</scope></dependency>
  </dependencies>
  <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+ <profiles>
+  <profile>
+   <id>review</id>
+   <properties><h2.scope>runtime</h2.scope></properties>
+   <build>
+    <directory>${project.basedir}/target/review</directory>
+    <finalName>shihui-review</finalName>
+    <resources>
+     <resource><directory>src/main/resources</directory><filtering>false</filtering></resource>
+     <resource><directory>../dist</directory><targetPath>static</targetPath><filtering>false</filtering></resource>
+    </resources>
+    <plugins>
+     <plugin>
+      <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.1</version>
+      <executions><execution><id>review-sources</id><phase>generate-sources</phase>
+       <goals><goal>add-source</goal></goals>
+       <configuration><sources><source>src/review/java</source></sources></configuration>
+      </execution></executions>
+     </plugin>
+     <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
+      <configuration>
+       <mainClass>cn.shihui.ReviewLauncher</mainClass>
+       <excludes>
+        <exclude><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId></exclude>
+        <exclude><groupId>org.flywaydb</groupId><artifactId>flyway-mysql</artifactId></exclude>
+       </excludes>
+      </configuration>
+     </plugin>
+    </plugins>
+   </build>
+  </profile>
+ </profiles>
 </project>
