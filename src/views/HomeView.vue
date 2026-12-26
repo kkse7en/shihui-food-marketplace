@@ -46,6 +46,17 @@ const offers = computed(() => {
   if (sortOrder.value === 'ending') return [...result].sort((a, b) => `${a.pickupDate}T${a.pickupEnd}`.localeCompare(`${b.pickupDate}T${b.pickupEnd}`))
   return [...result].sort((a, b) => a.pickupDate.localeCompare(b.pickupDate) || Number(!!b.featured) - Number(!!a.featured) || a.price - b.price)
 })
+const readyCount = computed(() => marketplace.offers.filter(offer =>
+  offer.status === 'active' && offer.stock > 0 && matchesPickup(offer, 'now', currentTime.value)).length)
+const catalogTitle = computed(() => {
+  if (categoryId.value) return marketplace.categories.find(item => item.id === categoryId.value)?.name
+  switch (pickupSlot.value) {
+    case 'now': return '现在可取'
+    case 'tomorrow': return '明日好食'
+    case 'today': return '今日好食'
+    default: return '好食集市'
+  }
+})
 const activeFilters = computed(() => [
   categoryId.value, searchText.value.trim(), minPrice.value !== '', maxPrice.value !== '',
   pickupSlot.value !== 'any', !inStockOnly.value,
@@ -73,6 +84,13 @@ function finishSearch(event: KeyboardEvent) {
   if (!event.isComposing && event.currentTarget instanceof HTMLInputElement) event.currentTarget.blur()
 }
 
+function showReady() {
+  resetFilters()
+  if (!readyCount.value) return
+  pickupSlot.value = 'now'
+  sortOrder.value = 'ending'
+}
+
 function resetFilters() {
   categoryId.value = ''
   searchText.value = ''
@@ -90,7 +108,7 @@ function resetFilters() {
       <div class="hero-copy">
         <h1>把今天的<span class="marker-word marker-leaf">好味道</span><br />带回家<span class="hero-period">。</span></h1>
         <div class="hero-actions">
-          <a class="button button-primary" href="#offer-catalog"><span>逛今日好食</span><AppIcon name="arrowRight" :size="17" replay /></a>
+          <a class="button button-primary" href="#offer-catalog" @click="showReady"><span>{{ readyCount ? '现在可取 · ' + readyCount : '查看全部好食' }}</span><AppIcon name="arrowRight" :size="17" replay /></a>
           <RouterLink class="button button-paper" to="/orders">我的预订 <AppIcon name="arrowUpRight" :size="15" replay /></RouterLink>
         </div>
       </div>
@@ -99,7 +117,7 @@ function resetFilters() {
 
     <section class="catalog-section" id="offer-catalog" aria-labelledby="catalog-heading">
       <div class="catalog-intro">
-        <h2 id="catalog-heading">{{ categoryId ? marketplace.categories.find(item => item.id === categoryId)?.name : '今日好食' }}<span class="catalog-count">{{ offers.length }}</span></h2>
+        <h2 id="catalog-heading">{{ catalogTitle }}<span class="catalog-count">{{ offers.length }}</span></h2>
         <div class="catalog-search-wrap">
           <label class="search-box"><AppIcon name="search" :size="17" /><input v-model="searchText" type="search" enterkeyhint="search" placeholder="搜一搜小店、好食" aria-label="搜索小店或商品" @keydown.enter="finishSearch" /><button v-if="searchText" class="search-clear" type="button" aria-label="清除搜索" @click="searchText = ''"><AppIcon name="close" :size="15" replay /></button></label>
         </div>
@@ -125,6 +143,7 @@ function resetFilters() {
         </div>
       </Transition>
 
+      <button v-if="pickupSlot === 'now'" type="button" class="text-action show-entire-catalog" @click="resetFilters">清除筛选，查看全部好食 <AppIcon name="refresh" :size="14" /></button>
       <div v-if="offers.length" class="offer-grid">
         <OfferCard v-for="offer in offers" :key="offer.id" :offer="offer" :favorite="favoriteIds.includes(offer.id)" @favorite="toggleFavorite" @details="showDetails" />
       </div>

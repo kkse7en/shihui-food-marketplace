@@ -148,7 +148,7 @@ async function enterGuest() {
             </button>
           </fieldset>
         </form>
-        <button v-if="!register && !review" type="button" class="button auth-guest" :disabled="marketplace.busy" @click="enterGuest">{{ role === 'ADMIN' ? '游客登录' : `以${roleNames[role]}游客身份体验` }}</button>
+        <button v-if="!register && !review" type="button" class="button auth-guest" :disabled="marketplace.busy" @click="enterGuest">{{ role === 'ADMIN' ? '游客预览后台' : `以${roleNames[role]}游客身份体验` }}</button>
         <p v-if="register && role === 'MERCHANT'" class="entry-footnote">注册后完善门店资料，审核通过即可开店。</p>
       </section>
     </div>

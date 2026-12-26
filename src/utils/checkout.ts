@@ -37,7 +37,10 @@ export function total(lines: Pick<PickupOrder['lines'][number], 'price' | 'quant
 }
 
 export function pickupGroups(lines: { offer: FoodOffer; quantity: number }[]) {
-  type Group = Window & { storeName: string; address: string; quantity: number; cents: number }
+  type Group = Window & {
+    storeId: string; storeName: string; address: string; quantity: number; cents: number
+    items: { name: string; quantity: number }[]
+  }
   const groups: Group[] = []
   const current = new Map<string, Group>()
   const sorted = [...lines].sort(({ offer: a }, { offer: b }) =>
@@ -46,13 +49,20 @@ export function pickupGroups(lines: { offer: FoodOffer; quantity: number }[]) {
     const { storeId, storeName, address, pickupDate, pickupStart, pickupEnd } = offer
     let group = current.get(storeId)
     if (!group || group.pickupDate !== pickupDate || pickupStart >= group.pickupEnd) {
-      group = { storeName, address, pickupDate, pickupStart, pickupEnd, quantity: 0, cents: 0 }
+      group = { storeId, storeName, address, pickupDate, pickupStart, pickupEnd, quantity: 0, cents: 0, items: [] }
       current.set(storeId, group)
       groups.push(group)
     }
     if (group.pickupStart < pickupStart) group.pickupStart = pickupStart
+    group.items.push({ name: offer.name, quantity })
     group.quantity += quantity
     group.cents += Math.round(offer.price * 100) * quantity
   }
   return groups
+}
+
+export function usableMinutes(window: Window, now: number) {
+  const start = Date.parse(window.pickupDate + 'T' + window.pickupStart + ':00+08:00')
+  const end = Date.parse(window.pickupDate + 'T' + window.pickupEnd + ':00+08:00')
+  return Math.max(0, Math.ceil((end - Math.max(start, now)) / 60000))
 }

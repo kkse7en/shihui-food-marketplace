@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '../icons/AppIcon.vue'
 import CategoryIllustration from '../components/CategoryIllustration.vue'
@@ -41,7 +41,14 @@ const filterOptions = computed(() => {
   const counts = { all: orderCount.value, waiting: pending, pickup: ready, finished: completed, other: cancelled + rejected + expired }
   return filters.map(item => ({ value: item.id, label: item.label, count: counts[item.id] }))
 })
-function setFilter(value: string) { filter.value = value as OrderFilter }
+const orderList = ref<HTMLElement | null>(null)
+async function setFilter(value: string) {
+  filter.value = value as OrderFilter
+  await nextTick()
+  if (orderList.value && orderList.value.getBoundingClientRect().top < 150) {
+    orderList.value.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }
+}
 
 function openOrder(order: PickupOrder) {
   return (order.status === 'pending' || order.status === 'ready') && pickupPhase(order, currentTime.value) !== 'past'
@@ -80,7 +87,7 @@ function cancelOrder(order: PickupOrder) {
 
     <LiquidTabs class="orders-tabs" :model-value="filter" :options="filterOptions" aria-label="订单状态筛选" stretch @update:model-value="setFilter" />
 
-    <section v-if="visibleOrders.length" class="order-list" aria-label="订单列表">
+    <section v-if="visibleOrders.length" ref="orderList" class="order-list" aria-label="订单列表">
       <article v-for="order in visibleOrders" :key="order.id" class="order-card" v-reveal :class="`order-${order.status}`">
         <header class="order-card-head">
           <div class="order-store-lockup"><span class="store-monogram">{{ order.storeName.slice(0, 1) }}</span><div><strong>{{ order.storeName }}</strong><small>下单时间 {{ formatDateTime(order.createdAt) }}</small></div></div>
@@ -99,7 +106,7 @@ function cancelOrder(order: PickupOrder) {
             <small>{{ formatPickupDate(order.pickupDate) }}</small><strong>{{ order.pickupStart }}—{{ order.pickupEnd }}</strong>
             <p>{{ order.address }}</p>
             <div class="pickup-contact-actions"><button type="button" @click="copyAddress(order.address)"><AppIcon name="copy" :size="13" replay />复制地址</button><a :href="mapLink(order)" target="_blank" rel="noopener noreferrer" :aria-label="`在地图中查找${order.storeName}`"><AppIcon name="navigation" :size="13" replay />地图找店</a><a v-if="order.storePhone" :href="`tel:${order.storePhone.replace(/[^+0-9]/g, '')}`"><AppIcon name="phone" :size="13" replay />联系门店</a></div>
-            <div v-if="order.status === 'ready' && openOrder(order) && order.code" class="pickup-code-block">
+            <div v-if="order.status === 'ready' && openOrder(order) && order.code" class="pickup-code-block" aria-live="polite">
               <small>{{ pickupPhase(order, currentTime) === 'early' ? '请在约定时段到店出示取货码' : '向店员出示取货码' }}</small>
               <div class="pickup-digits" :aria-label="`取货码 ${order.code.split('').join(' ')}`"><span v-for="(digit, index) in order.code.split('')" :key="`${order.id}-${index}`">{{ digit }}</span></div>
             </div>

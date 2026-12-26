@@ -103,7 +103,7 @@ function removeCategory(category: FoodCategory) {
       <div>
         <h1><span class="marker-word">平台管理</span><span class="masthead-dot">.</span></h1>
       </div>
-      <span class="masthead-badge"><AppIcon name="shieldCheck" :size="15" />{{ demo ? '演示后台' : '管理员视图' }}</span>
+      <span class="masthead-badge"><AppIcon name="shieldCheck" :size="15" />{{ demo ? '游客预览 · 不保存' : '管理员视图' }}</span>
     </section>
 
     <div class="admin-metrics">
@@ -118,7 +118,7 @@ function removeCategory(category: FoodCategory) {
       <article v-for="application in visibleApplications" :key="reviewKey(application)" class="application-review-card" v-reveal>
         <div class="review-card-main">
           <div class="review-shop-mark">{{ application.shopName.slice(0, 1) }}</div>
-          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }} · {{ application.phone }}</p><small>{{ formatDateTime(application.submittedAt) }} 提交</small></div>
+          <div class="review-shop-info"><div><h3>{{ application.shopName }}</h3><span class="status-label" :class="`status-${application.status}`"><i />{{ applicationStatusLabel(application.status) }}</span></div><p>{{ categories.find((item) => item.id === application.categoryId)?.name ?? '其他经营' }} · {{ application.address }}</p><p>联系人 {{ application.contactName }}<template v-if="application.phone"> · {{ application.phone }}</template></p><small>{{ formatDateTime(application.submittedAt) }} 提交</small></div>
         </div>
         <p v-if="application.note" class="review-note" :class="`review-note-${application.status}`"><AppIcon v-if="application.status === 'approved'" name="confirm" :size="15" /><AppIcon v-else name="alert" :size="15" /> {{ application.note }}</p>
         <div v-if="application.status === 'pending'" class="review-actions">

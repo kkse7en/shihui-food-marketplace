@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { quote, termsChanged, pickupGroups, pickupPhase, matchesPickup, total } from '../src/utils/checkout.ts'
+import { quote, termsChanged, pickupGroups, pickupPhase, matchesPickup, total, usableMinutes } from '../src/utils/checkout.ts'
 import { bag, switchBag } from '../src/store/cart.ts'
 
 const offer = {
@@ -44,8 +44,11 @@ test('拆单预览按门店及重叠时段合并，相邻时段分开，金额�
   ]
   const groups = pickupGroups(lines)
   assert.equal(groups.length, 3)
-  assert.deepEqual(groups[0], { storeName: offer.storeName, address: offer.address, pickupDate: offer.pickupDate,
-    pickupStart: '19:00', pickupEnd: '20:00', quantity: 3, cents: 2970 })
+  assert.deepEqual(groups[0], {
+    storeId: offer.storeId, storeName: offer.storeName, address: offer.address, pickupDate: offer.pickupDate,
+    items: [{ name: offer.name, quantity: 1 }, { name: offer.name, quantity: 2 }],
+    pickupStart: '19:00', pickupEnd: '20:00', quantity: 3, cents: 2970,
+  })
   assert.equal(total([{ price: 0.1, quantity: 3 }]), 0.3)
 })
 
@@ -72,4 +75,37 @@ test('游客登录保留勾选，刷新保留待核对的原请求，账号间�
   switchBag('buyer')
   assert.deepEqual(bag.pending, request)
   assert.deepEqual(bag.lines.map(line => line.selected), [true, false, false])
+})
+
+test('同店跨日分单，临近截止仅计仍可取的分钟', () => {
+  const tomorrow = { ...offer, id: 'next', pickupDate: '2026-10-23' }
+  const plan = pickupGroups([{ offer: tomorrow, quantity: 1 }, { offer, quantity: 1 }])
+  assert.equal(plan.length, 2)
+  assert.equal(usableMinutes(offer, Date.parse('2026-10-22T09:59Z')), 120)
+  assert.equal(usableMinutes(offer, Date.parse('2026-10-22T11:45Z')), 15)
+  assert.equal(usableMinutes(offer, Date.parse('2026-10-22T12:00Z')), 0)
+})
+
+test('单店 1023 种时段组合的分组数与穷举结果一致', () => {
+  const windows = []
+  for (let start = 16; start < 20; start++) for (let end = start + 1; end <= 20; end++) {
+    const id = start + '-' + end
+    windows.push({ ...offer, id, name: id, pickupStart: start + ':00', pickupEnd: end + ':00' })
+  }
+  const hours = ['16:00', '17:00', '18:00', '19:00']
+  const schedules = Array.from({ length: 1 << hours.length }, (_, bits) => hours.filter((_, i) => bits & (1 << i)))
+    .sort((a, b) => a.length - b.length)
+  for (let mask = 1; mask < (1 << windows.length); mask++) {
+    const selected = windows.filter((_, i) => mask & (1 << i))
+    const best = schedules.find(times => selected.every(w => times.some(t => w.pickupStart <= t && t < w.pickupEnd)))
+    const groups = pickupGroups(selected.map(w => ({ offer: w, quantity: 1 })))
+    assert.equal(groups.length, best.length)
+    assert.deepEqual(groups.flatMap(g => g.items.map(item => item.name)).sort(), selected.map(w => w.name).sort())
+    for (const g of groups) {
+      assert.ok(g.pickupStart < g.pickupEnd)
+      const members = selected.filter(w => g.items.some(item => item.name === w.name))
+      assert.equal(g.pickupStart, members.map(w => w.pickupStart).sort().at(-1))
+      assert.equal(g.pickupEnd, members.map(w => w.pickupEnd).sort()[0])
+    }
+  }
 })

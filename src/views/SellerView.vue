@@ -39,6 +39,8 @@ const storeOrderCount = computed(() => preview.value ? storeOrders.value.length 
 const activeOrders = computed(() => storeOrders.value
   .filter(order => order.status === 'pending' || order.status === 'ready')
   .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate) || a.pickupEnd.localeCompare(b.pickupEnd)))
+const batchLocked = computed(() => activeOrders.value.some(order =>
+  order.lines.some(line => line.offerId === editingId.value)))
 const visibleOrders = computed(() => orderScope.value === 'action' ? activeOrders.value : storeOrders.value)
 const packing = computed(() => {
   const groups = new Map<string, number>()
@@ -161,6 +163,7 @@ function rejectOrder(order: PickupOrder) {
       <div>
         <h1><span class="marker-word">小店工作台</span><span class="masthead-dot">.</span></h1>
         <p v-if="shopName">{{ shopName }}</p>
+        <a v-if="activeOrders.length" class="text-action order-shortcut" href="#pickup-queue" @click="orderScope = 'action'">处理 {{ activeOrders.length }} 笔到店订单 <AppIcon name="chevronDown" :size="15" /></a>
       </div>
     </section>
     <div v-if="preview" class="guest-banner"><span>游客预览 · 登录后可发布商品和处理订单</span><RouterLink class="text-action" to="/login?next=/seller">商家登录</RouterLink></div>
@@ -168,7 +171,7 @@ function rejectOrder(order: PickupOrder) {
     <div class="merchant-metrics">
       <div><span>待接单</span><strong>{{ pendingCount.toString().padStart(2, '0') }}</strong></div>
       <div><span>待核销</span><strong>{{ (activeOrders.length - pendingCount).toString().padStart(2, '0') }}</strong></div>
-      <div><span>在售余量</span><strong>{{ liveCount.toString().padStart(2, '0') }}</strong></div>
+      <div><span>在售批次</span><strong>{{ liveCount.toString().padStart(2, '0') }}</strong></div>
       <div><span>入驻状态</span><strong class="metric-status">{{ preview ? '游客预览' : marketplace.merchantStatus === 'approved' ? '已通过' : marketplace.merchantStatus === 'pending' ? '审核中' : marketplace.merchantStatus === 'revision' ? '待补充' : '未申请' }}</strong></div>
     </div>
 
@@ -189,7 +192,7 @@ function rejectOrder(order: PickupOrder) {
 
     <template v-if="preview || marketplace.merchantStatus === 'approved'">
       <section class="seller-work-section">
-        <header class="section-heading seller-section-heading"><div><h2>今日余量 <span class="catalog-count">{{ storeOffers.length.toString().padStart(2, '0') }}</span></h2></div><button class="button button-primary" type="button" @click="publishingOpen ? publishingOpen = false : startPublishing()"><AppIcon name="plus" :size="17" replay /> 发布余量</button></header>
+        <header class="section-heading seller-section-heading"><div><h2>商品批次 <span class="catalog-count">{{ storeOffers.length.toString().padStart(2, '0') }}</span></h2></div><button class="button button-primary" type="button" @click="publishingOpen ? publishingOpen = false : startPublishing()"><AppIcon name="plus" :size="17" replay /> 发布余量</button></header>
         <form v-if="publishingOpen" class="publish-form form-grid" @submit.prevent="publishOffer">
           <label class="field-label">商品名称<input ref="publishName" v-model.trim="newOffer.name" required maxlength="60" placeholder="例如：今晚的烘焙组合" /></label>
           <label class="field-label">商品分类<span class="select-with-icon"><select v-model="newOffer.categoryId" aria-label="商品分类"><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><AppIcon name="chevronDown" :size="15" /></span></label>
@@ -214,16 +217,17 @@ function rejectOrder(order: PickupOrder) {
               <div class="seller-row-actions"><button class="icon-action" type="button" :disabled="preview" @click="startPublishing(offer)">复制</button><button class="seller-quick-action" type="button" :disabled="preview" @click="updateOffer(offer.id, { status: offer.status === 'active' ? 'hidden' : 'active' })">{{ offer.status === 'active' ? '暂时下架' : '重新上架' }}</button><button class="icon-action" type="button" :aria-label="`编辑${offer.name}`" @click="startEditing(offer)">编辑</button><button class="icon-action icon-action-danger" type="button" :disabled="preview" :aria-label="`删除${offer.name}`" @click="removeOffer(offer)"><AppIcon name="trash" :size="15" replay /></button></div>
             </div>
             <form v-else class="seller-edit-form form-grid" @submit.prevent="saveOffer(offer)">
-              <label class="field-label">名称<input v-model.trim="editDraft.name" required maxlength="60" /></label>
-              <label class="field-label">分类<span class="select-with-icon"><select v-model="editDraft.categoryId" required><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><AppIcon name="chevronDown" :size="15" /></span></label>
-              <label class="field-label">规格<input v-model.trim="editDraft.unit" required maxlength="30" /></label>
+              <p v-if="batchLocked" class="field-wide" role="status">此批次仍有预订。如需换品，请复制后另发。</p>
+              <label class="field-label">名称<input v-model.trim="editDraft.name" :disabled="batchLocked" required maxlength="60" /></label>
+              <label class="field-label">分类<span class="select-with-icon"><select v-model="editDraft.categoryId" :disabled="batchLocked" required><option v-for="category in marketplace.categories" :key="category.id" :value="category.id">{{ category.name }}</option></select><AppIcon name="chevronDown" :size="15" /></span></label>
+              <label class="field-label">规格<input v-model.trim="editDraft.unit" :disabled="batchLocked" required maxlength="30" /></label>
               <label class="field-label">售价<input v-model.number="editDraft.price" required type="number" min="0.01" step="0.01" /></label>
               <label class="field-label">日常价<input v-model.number="editDraft.originalPrice" required type="number" min="0.01" step="0.01" /></label>
-              <label class="field-label">余量<input v-model.number="editDraft.stock" required type="number" min="0" step="1" /></label>
-              <label class="field-label">取货日期<input v-model="editDraft.pickupDate" required type="date" :max="maxDate" /></label>
+              <label class="field-label">可售余量（不含已预订）<input v-model.number="editDraft.stock" required type="number" min="0" step="1" /></label>
+              <label class="field-label">取货日期<input v-model="editDraft.pickupDate" :disabled="batchLocked" required type="date" :max="maxDate" /></label>
               <label class="field-label">图片地址<input v-model.trim="editDraft.image" type="url" maxlength="1000" /></label>
-              <label class="field-label">开始取货<input v-model="editDraft.pickupStart" required type="time" /></label>
-              <label class="field-label">结束取货<input v-model="editDraft.pickupEnd" required type="time" /></label>
+              <label class="field-label">开始取货<input v-model="editDraft.pickupStart" :disabled="batchLocked" required type="time" /></label>
+              <label class="field-label">结束取货<input v-model="editDraft.pickupEnd" :disabled="batchLocked" required type="time" /></label>
               <label class="field-label field-wide">说明<textarea v-model.trim="editDraft.description" rows="2" maxlength="500" /></label>
               <p v-if="offer.version !== editDraft.version" class="field-wide" role="status">商品或库存已变化。载入最新数据后可重新编辑。</p>
               <div class="form-actions field-wide"><button class="text-action" type="button" @click="editingId = null">取消</button><button v-if="offer.version !== editDraft.version" class="button button-primary" type="button" @click="startEditing(offer)">载入最新数据</button><button v-else class="button button-primary" type="submit" :disabled="marketplace.busy"><AppIcon name="confirm" :size="16" /> 保存修改</button></div>
@@ -233,7 +237,7 @@ function rejectOrder(order: PickupOrder) {
         <div v-else class="seller-empty-inline"><AppIcon name="packageCheck" :size="22" /><span>还没有发布余量</span><button type="button" @click="startPublishing()">发布第一份</button></div>
       </section>
 
-      <section class="seller-work-section seller-orders-section">
+      <section id="pickup-queue" class="seller-work-section seller-orders-section">
         <header class="section-heading seller-section-heading"><div><h2>到店订单 <span class="catalog-count">{{ storeOrderCount.toString().padStart(2, '0') }}</span></h2></div><LiquidTabs :model-value="orderScope" :options="orderScopeOptions" aria-label="筛选到店订单" @update:model-value="setOrderScope" /></header>
         <details class="pickup-summary" v-if="packing.size">
           <summary>备货清单 · {{ packing.size }} 项</summary>
@@ -242,7 +246,7 @@ function rejectOrder(order: PickupOrder) {
         <div v-if="visibleOrders.length" class="merchant-order-list">
           <article v-for="order in visibleOrders" :key="order.id" class="merchant-order-card" v-reveal>
             <header><div><strong>{{ formatPickupDate(order.pickupDate) }} {{ order.pickupStart }}—{{ order.pickupEnd }} 取货</strong><span class="order-number">{{ order.id }}</span><small>下单于 {{ formatDateTime(order.createdAt) }}</small></div><span class="status-label" :class="`status-${order.status}`"><i />{{ order.status === 'pending' ? '待确认' : order.status === 'ready' ? '待取货' : order.status === 'completed' ? '已完成' : order.status === 'rejected' ? '已婉拒' : order.status === 'cancelled' ? '已取消' : '已逾期' }}</span></header>
-            <div class="merchant-order-lines"><div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`"><strong>{{ line.name }}</strong><span>×{{ line.quantity }} · ¥{{ (line.price * line.quantity).toFixed(2) }}</span></div></div>
+            <div class="merchant-order-lines"><div v-for="line in order.lines" :key="`${order.id}-${line.offerId}`"><strong>{{ line.name }} · {{ line.unit }}</strong><span>×{{ line.quantity }} · ¥{{ (line.price * line.quantity).toFixed(2) }}</span></div></div>
             <footer v-if="['pending', 'ready'].includes(order.status) && phase(order) === 'past'" class="merchant-order-closed">已过取货时间，正在更新订单</footer>
             <footer v-else-if="order.status === 'pending'" class="merchant-order-actions"><span><strong>¥{{ total(order.lines).toFixed(2) }}</strong> · 顾客到店付款</span><div><button class="text-action danger-action" type="button" @click="rejectOrder(order)">婉拒</button><button class="button button-primary" :disabled="marketplace.busy" type="button" @click="updateOrderStatus(order.id, 'ready')"><AppIcon name="confirm" :size="15" /> 接单并发送取货码</button></div></footer>
             <footer v-else-if="order.status === 'ready'" class="merchant-verify-row">
